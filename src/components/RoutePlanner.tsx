@@ -71,7 +71,7 @@ export default function RoutePlanner(props: Props) {
   const saved = result ? result.yours.total - result.best.total : 0
 
   return (
-    <section aria-label={t('planTitle')} className="mt-8 rounded-md border border-rule bg-white p-4">
+    <section aria-label={t('planTitle')} className="rounded-md border border-rule bg-white p-4">
       <h2 className="font-[family-name:var(--font-display)] text-3xl font-semibold">{t('planTitle')}</h2>
       <p className="mt-1 text-sm text-muted">{t('planHelp')}</p>
       <div className="mt-3 flex flex-wrap gap-2">

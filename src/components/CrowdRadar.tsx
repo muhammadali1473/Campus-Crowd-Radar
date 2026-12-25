@@ -159,19 +159,19 @@ export default function CrowdRadar({ spots, initialCounts, initialNet, userId, i
 
   return (
     <div className="mx-auto grid w-full max-w-6xl gap-8 px-4 pb-16 pt-4 lg:grid-cols-[1.1fr_1fr]">
-      <section aria-label="Campus map" className="lg:self-start">
+      <section aria-label="Campus map" className="lg:col-start-1 lg:row-start-1">
         <div>
           <p className="mb-3 text-lg font-medium">{summary}</p>
-          <div className="map-bg relative aspect-[5/4] w-full overflow-hidden rounded-md border border-rule sm:aspect-[4/3]" dir="ltr">
+          <div className="map-bg relative aspect-[4/5] w-full overflow-hidden rounded-md border border-rule sm:aspect-[4/3]" dir="ltr">
             {spots.map((s) => {
               const r = Math.min(ratio(s), 1)
-              const size = 56 + Math.sqrt(r) * 130
+              const size = 9.8 + Math.sqrt(r) * 22.8 // % of map width
               const color = LEVEL_META[levelFor(eff(s), s.capacity)].color
               return (
                 <span
                   key={`h-${s.id}`}
                   className="heat"
-                  style={{ left: `${s.map_x}%`, top: `${s.map_y}%`, width: size, height: size, background: `radial-gradient(circle, ${color}cc 0%, ${color}55 45%, transparent 70%)` }}
+                  style={{ left: `${s.map_x}%`, top: `${s.map_y}%`, width: `${size}%`, aspectRatio: '1', background: `radial-gradient(circle, ${color}cc 0%, ${color}55 45%, transparent 70%)` }}
                 />
               )
             })}
@@ -192,7 +192,7 @@ export default function CrowdRadar({ spots, initialCounts, initialNet, userId, i
                     {level === 'packed' && <span className="pulse-ring absolute inset-0 rounded-full border-2" style={{ borderColor: color }} />}
                     <span className={`h-3.5 w-3.5 rounded-full border-2 border-white ${isSel ? 'outline-2 outline-ink' : ''}`} style={{ background: color }} />
                   </span>
-                  <span className={`whitespace-nowrap rounded-sm px-1.5 py-0.5 font-[family-name:var(--font-display)] text-sm font-semibold leading-none ${isSel ? 'bg-ink text-white' : 'bg-white/90 text-ink'}`}>
+                  <span className={`w-max max-w-[78px] rounded-sm px-1.5 py-0.5 text-center font-[family-name:var(--font-display)] text-xs font-semibold leading-tight sm:max-w-none sm:whitespace-nowrap sm:text-sm sm:leading-none ${isSel ? 'bg-ink text-white' : 'bg-white/90 text-ink'}`}>
                     {nameOf(s)}
                   </span>
                 </button>
@@ -209,10 +209,9 @@ export default function CrowdRadar({ spots, initialCounts, initialNet, userId, i
             {live ? t('live', { n: total }) : t('connecting')}
           </p>
         </div>
-        <RoutePlanner spots={spots} counts={effCounts} profile={profile} nowMs={nowMs} nameOf={nameOf} />
       </section>
 
-      <section aria-label="Spots">
+      <section aria-label="Spots" className="lg:col-start-2 lg:row-span-2 lg:row-start-1">
         <div aria-live="polite">
           {alerts.map((a) => (
             <p key={a.id} className="mb-2 flex items-center justify-between gap-3 rounded-md border border-[#1f8a70] bg-white px-3 py-2 text-sm font-medium">
@@ -294,6 +293,9 @@ export default function CrowdRadar({ spots, initialCounts, initialNet, userId, i
           })}
         </ul>
       </section>
+      <div className="lg:col-start-1 lg:row-start-2">
+        <RoutePlanner spots={spots} counts={effCounts} profile={profile} nowMs={nowMs} nameOf={nameOf} />
+      </div>
     </div>
   )
 }
