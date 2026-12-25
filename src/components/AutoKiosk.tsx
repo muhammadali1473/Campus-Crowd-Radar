@@ -578,6 +578,18 @@ export default function AutoKiosk() {
           <div className="card mt-3 space-y-3 border-brass p-4" role="dialog" aria-label="New face">
             <p className="font-[family-name:var(--font-display)] text-3xl leading-tight">New face. Who are you?</p>
             <p className="text-sm text-muted">Type your name once. The camera will remember you, give you a unique code, add you to all of this teacher&apos;s classes, and mark you present. From the next class you are marked automatically.</p>
+            {!active && (
+              <div className="rounded-lg border border-[#c98a0b] bg-white p-3 text-sm">
+                <p className="font-medium">No class is running, so you won&apos;t be marked present yet.</p>
+                <p className="mt-1 text-muted">Start the class first, then register, and you are marked present straight away.</p>
+                <div className="mt-2 flex flex-wrap items-center gap-2">
+                  <select aria-label="Course to start" className={`${input} w-auto`} value={regCourse} onChange={(e) => setRegCourse(e.target.value)}>
+                    {courses.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+                  </select>
+                  <button type="button" onClick={startNow} className="btn-primary px-3 py-2 text-sm"><Icon name="play" size={14} />Start class now</button>
+                </div>
+              </div>
+            )}
             <div className="grid gap-2 sm:grid-cols-2">
               <input className={input} placeholder="Full name" aria-label="Full name" value={walkName} onChange={(e) => setWalkName(e.target.value)} />
               <input className={input} placeholder="Roll number, e.g. 24MDB-CS612" aria-label="Roll number" value={walkRoll} onChange={(e) => setWalkRoll(e.target.value)} />
@@ -587,7 +599,7 @@ export default function AutoKiosk() {
               <span>I agree to have my face turned into numbers for attendance. No photo is saved.</span>
             </label>
             <div className="flex flex-wrap items-center gap-3">
-              <button disabled={walkName.trim().length < 2 || !/^[A-Za-z0-9-]{3,30}$/.test(walkRoll.trim()) || !walkConsent || (!active && !regCourse)} onClick={startWalkin} className="btn-primary px-4 py-2 text-sm"><Icon name="scan" size={16} />Register and mark me present</button>
+              <button disabled={walkName.trim().length < 2 || !/^[A-Za-z0-9-]{3,30}$/.test(walkRoll.trim()) || !walkConsent || (!active && !regCourse)} onClick={startWalkin} className="btn-primary px-4 py-2 text-sm"><Icon name="scan" size={16} />{active ? 'Register and mark me present' : 'Register only (not marked present)'}</button>
               <button onClick={() => { walkSnooze.current = Date.now() + 30000; setWalkOpen(false) }} className="text-sm font-semibold underline decoration-brass underline-offset-4">Not now</button>
             </div>
             {regMessage && <p role="status" className="text-sm font-medium text-[#b42a2a]">{regMessage}</p>}
