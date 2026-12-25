@@ -1,7 +1,7 @@
 'use client'
 
 import { useMemo, useState } from 'react'
-import { waitMinutes, type Spot } from '@/lib/crowd'
+import { metresBetween, posOf, waitMinutes, type Spot } from '@/lib/crowd'
 import { CAMPUS_TZ } from '@/lib/profile'
 import { useI18n } from '@/lib/i18n'
 
@@ -13,7 +13,7 @@ type Props = {
   nameOf: (s: Spot) => string
 }
 
-const WALK_MIN_PER_MAP_PERCENT = 0.05 // map is ~7 min corner to corner
+const WALK_METRES_PER_MIN = 80 // ~4.8 km/h
 const MAX_STOPS = 3
 
 function permutations<T>(a: T[]): T[][] {
@@ -38,7 +38,7 @@ function simulate(order: Spot[], p: Props): { steps: Step[]; total: number } {
   order.forEach((s, i) => {
     if (i > 0) {
       const prev = order[i - 1]
-      t += Math.hypot(s.map_x - prev.map_x, s.map_y - prev.map_y) * WALK_MIN_PER_MAP_PERCENT
+      t += metresBetween(posOf(prev), posOf(s)) / WALK_METRES_PER_MIN
     }
     const arriveMs = p.nowMs + t * 60000
     const live = p.counts[s.id] ?? 0

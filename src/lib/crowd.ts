@@ -8,6 +8,22 @@ export type Spot = {
   capacity: number
   map_x: number
   map_y: number
+  lat: number | null
+  lng: number | null
+}
+
+export const CAMPUS_CENTER = { lat: 34.3226, lng: 71.9065 }
+
+// Straight-line distance in metres between two map points.
+export function metresBetween(a: { lat: number; lng: number }, b: { lat: number; lng: number }): number {
+  const rad = Math.PI / 180
+  const x = (b.lng - a.lng) * rad * Math.cos(((a.lat + b.lat) / 2) * rad)
+  const y = (b.lat - a.lat) * rad
+  return Math.hypot(x, y) * 6371000
+}
+
+export function posOf(s: { lat: number | null; lng: number | null }): { lat: number; lng: number } {
+  return { lat: s.lat ?? CAMPUS_CENTER.lat, lng: s.lng ?? CAMPUS_CENTER.lng }
 }
 
 export type Level = 'quiet' | 'moderate' | 'busy' | 'packed'

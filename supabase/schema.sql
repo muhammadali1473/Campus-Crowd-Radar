@@ -20,6 +20,10 @@ create table if not exists public.spots (
   created_at timestamptz not null default now()
 );
 
+-- real-world position on the map (set by an admin; seed.sql gives a rough start)
+alter table public.spots add column if not exists lat numeric;
+alter table public.spots add column if not exists lng numeric;
+
 create table if not exists public.checkins (
   id uuid primary key default gen_random_uuid(),
   spot_id uuid not null references public.spots(id) on delete cascade,

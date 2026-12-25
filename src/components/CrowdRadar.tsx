@@ -3,10 +3,11 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import Link from 'next/link'
 import { createClient } from '@/lib/supabase/client'
-import { LEVEL_META, levelFor, waitMinutes, type Level, type Spot } from '@/lib/crowd'
+import { LEVEL_META, levelFor, posOf, waitMinutes, type Level, type Spot } from '@/lib/crowd'
 import { formatHour } from '@/lib/profile'
 import { useI18n } from '@/lib/i18n'
 import RoutePlanner from '@/components/RoutePlanner'
+import CampusMap, { type MapItem } from '@/components/CampusMap'
 
 type Props = {
   spots: Spot[]
@@ -155,6 +156,15 @@ export default function CrowdRadar({ spots, initialCounts, initialNet, userId, i
     total === 0 || ranked.length < 2
       ? t('summaryNone')
       : t('summary', { a: nameOf(ranked[0]), b: nameOf(ranked[ranked.length - 1]) })
+  const mapItems = useMemo<MapItem[]>(
+    () =>
+      spots.map((s) => {
+        const level = levelFor(eff(s), s.capacity)
+        const r = Math.min(eff(s) / s.capacity, 1)
+        return { id: s.id, name: nameOf(s), ...posOf(s), color: LEVEL_META[level].color, radius: 22 + Math.sqrt(r) * 50, packed: level === 'packed', selected: selected === s.id }
+      }),
+    [spots, eff, nameOf, selected],
+  )
   const effCounts = useMemo(() => Object.fromEntries(spots.map((s) => [s.id, eff(s)])), [spots, eff])
 
   return (
@@ -162,43 +172,11 @@ export default function CrowdRadar({ spots, initialCounts, initialNet, userId, i
       <section aria-label="Campus map" className="lg:col-start-1 lg:row-start-1">
         <div>
           <p className="mb-3 text-lg font-medium">{summary}</p>
-          <div className="map-bg relative aspect-[4/5] w-full overflow-hidden rounded-md border border-rule sm:aspect-[4/3]" dir="ltr">
-            {spots.map((s) => {
-              const r = Math.min(ratio(s), 1)
-              const size = 9.8 + Math.sqrt(r) * 22.8 // % of map width
-              const color = LEVEL_META[levelFor(eff(s), s.capacity)].color
-              return (
-                <span
-                  key={`h-${s.id}`}
-                  className="heat"
-                  style={{ left: `${s.map_x}%`, top: `${s.map_y}%`, width: `${size}%`, aspectRatio: '1', background: `radial-gradient(circle, ${color}cc 0%, ${color}55 45%, transparent 70%)` }}
-                />
-              )
-            })}
-            {spots.map((s) => {
-              const level = levelFor(eff(s), s.capacity)
-              const color = LEVEL_META[level].color
-              const isSel = selected === s.id
-              return (
-                <button
-                  key={s.id}
-                  onClick={() => setSelected(s.id)}
-                  aria-label={`${nameOf(s)}: ${t(level)}`}
-                  aria-pressed={isSel}
-                  className="absolute flex -translate-x-1/2 -translate-y-1/2 flex-col items-center gap-1"
-                  style={{ left: `${s.map_x}%`, top: `${s.map_y}%` }}
-                >
-                  <span className="relative flex h-5 w-5 items-center justify-center">
-                    {level === 'packed' && <span className="pulse-ring absolute inset-0 rounded-full border-2" style={{ borderColor: color }} />}
-                    <span className={`h-3.5 w-3.5 rounded-full border-2 border-white ${isSel ? 'outline-2 outline-ink' : ''}`} style={{ background: color }} />
-                  </span>
-                  <span className={`w-max max-w-[78px] rounded-sm px-1.5 py-0.5 text-center font-[family-name:var(--font-display)] text-xs font-semibold leading-tight sm:max-w-none sm:whitespace-nowrap sm:text-sm sm:leading-none ${isSel ? 'bg-ink text-white' : 'bg-white/90 text-ink'}`}>
-                    {nameOf(s)}
-                  </span>
-                </button>
-              )
-            })}
-          </div>
+          <CampusMap
+            items={mapItems}
+            onSelect={setSelected}
+            className="relative z-0 aspect-[4/5] w-full overflow-hidden rounded-md border border-rule sm:aspect-[4/3]"
+          />
           <div className="mt-3 flex items-center gap-3 text-xs text-muted" aria-hidden="true">
             <span>{t('quieter')}</span>
             <span className="h-2 flex-1 rounded-full" style={{ background: 'linear-gradient(90deg,#1f8a70,#d99a00,#e4670f,#c8301f)' }} />

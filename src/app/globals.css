@@ -58,6 +58,18 @@ body {
   .heat { transition: none; }
 }
 
+/* Leaflet campus map pins */
+.cm-icon { background: none; border: 0; }
+.cm-pin { position: absolute; left: 0; top: 0; display: flex; transform: translate(-50%, -8px); flex-direction: column; align-items: center; gap: 3px; width: max-content; }
+.cm-dot { width: 14px; height: 14px; border-radius: 9999px; border: 2px solid #fff; box-shadow: 0 0 0 1px rgba(20,33,61,.5); }
+.cm-dot.cm-selected { box-shadow: 0 0 0 3px #14213d; }
+.cm-dot.cm-packed { animation: cm-pulse 1.6s ease-out infinite; }
+@keyframes cm-pulse { 0% { box-shadow: 0 0 0 0 currentColor; } 100% { box-shadow: 0 0 0 12px transparent; } }
+.cm-label { max-width: 84px; padding: 1px 5px; border-radius: 3px; background: rgba(255,255,255,.92); color: #14213d; font: 600 12px/1.15 var(--font-display), sans-serif; text-align: center; white-space: normal; }
+.cm-label-selected { background: #14213d; color: #fff; }
+@media (min-width: 640px) { .cm-label { max-width: none; white-space: nowrap; font-size: 13px; } }
+@media (prefers-reduced-motion: reduce) { .cm-dot.cm-packed { animation: none; } }
+
 /* Urdu: Arabic-script font for everything, display face included */
 html[lang="ur"] body,
 html[lang="ur"] [class*="font-display"] {

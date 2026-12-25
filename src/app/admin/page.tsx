@@ -12,6 +12,7 @@ import { hourInCampus } from '@/lib/profile'
 import { LEVEL_META, levelFor } from '@/lib/crowd'
 import AdminCharts from '@/components/AdminCharts'
 import DemoControls from '@/components/DemoControls'
+import SpotPlacer from '@/components/SpotPlacer'
 
 async function Dashboard() {
   await connection()
@@ -21,7 +22,7 @@ async function Dashboard() {
   const origin = `${h.get('x-forwarded-proto') ?? 'http'}://${h.get('host')}`
 
   const [{ data: spots }, { data: occ }, profile] = await Promise.all([
-    supabase.from('spots').select('id,slug,name,capacity').order('name'),
+    supabase.from('spots').select('id,slug,name,capacity,lat,lng').order('name'),
     supabase.from('spot_occupancy').select('spot_id,current_count'),
     loadProfile(supabase),
   ])
@@ -81,6 +82,12 @@ async function Dashboard() {
           spots={list}
           cells={profile.filter((r) => r.dow === dow).map((r) => ({ spot_id: r.spot_id, hour: r.hour, avg_count: r.avg_count }))}
         />
+      </section>
+
+      <section>
+        <h2 className="mb-1 font-[family-name:var(--font-display)] text-3xl font-semibold">Place spots on the map</h2>
+        <p className="mb-3 text-sm text-muted">Zoom to the campus (use Satellite), click Gather, then drag each pin onto its real building and save.</p>
+        <SpotPlacer spots={list.map((s) => ({ id: s.id, name: s.name, lat: s.lat, lng: s.lng }))} />
       </section>
 
       <section>
