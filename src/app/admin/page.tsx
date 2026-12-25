@@ -3,6 +3,7 @@ import { connection } from 'next/server'
 import { redirect } from 'next/navigation'
 import { createClient } from '@/lib/supabase/server'
 import { getViewer, HOME } from '@/lib/roles'
+import { Icon, type IconName } from '@/components/Icon'
 import AdminPanel, { type AdminCourse, type AdminUser } from '@/components/AdminPanel'
 
 async function Dashboard(): Promise<React.ReactNode> {
@@ -33,10 +34,10 @@ async function Dashboard(): Promise<React.ReactNode> {
   return (
     <div className="mx-auto w-full max-w-6xl space-y-6 px-4 pb-16">
       <div className="grid gap-3 sm:grid-cols-4">
-        {[['Students', studentCount], ['Faces enrolled', people.filter((p) => p.role === 'student' && p.face).length], ['Classes held', sessions ?? 0], ['Attendance records', marks ?? 0]].map(([l, n]) => (
-          <div key={l} className="rounded-md border border-rule bg-white p-4">
-            <p className="text-sm text-muted">{l}</p>
-            <p className="mt-1 font-[family-name:var(--font-display)] text-5xl font-bold leading-none tabular-nums">{n}</p>
+        {([['Students', studentCount, 'users'], ['Faces enrolled', people.filter((p) => p.role === 'student' && p.face).length, 'scan'], ['Classes held', sessions ?? 0, 'book'], ['Attendance records', marks ?? 0, 'check']] as [string, number, IconName][]).map(([l, n, ic]) => (
+          <div key={l} className="card p-4">
+            <p className="flex items-center gap-2 text-sm text-muted"><Icon name={ic} size={15} className="text-brass" />{l}</p>
+            <p className="mt-1 font-[family-name:var(--font-display)] text-5xl leading-none tabular-nums">{n}</p>
           </div>
         ))}
       </div>
@@ -49,7 +50,7 @@ export default function AdminPage() {
   return (
     <main className="flex-1">
       <div className="mx-auto w-full max-w-6xl px-4 pb-4">
-        <h1 className="font-[family-name:var(--font-display)] text-5xl font-bold leading-none">Department admin</h1>
+        <h1 className="font-[family-name:var(--font-display)] text-6xl leading-none">Administration</h1>
       </div>
       <Suspense fallback={<p className="mx-auto max-w-6xl px-4 text-muted">Loading…</p>}>
         <Dashboard />

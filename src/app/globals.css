@@ -1,11 +1,14 @@
 @import "tailwindcss";
 
 :root {
-  --paper: #eef1f4;
+  --paper: #f4f5f7;
   --panel: #ffffff;
-  --ink: #14213d;
-  --muted: #5b6678;
-  --rule: #cbd2dc;
+  --ink: #0b1b33;
+  --muted: #5e6b7e;
+  --rule: #dde1e8;
+  --brass: #b08d57;
+  --brass-soft: #c4a068;
+  --midnight: #0b1b33;
 }
 
 @theme inline {
@@ -14,6 +17,8 @@
   --color-ink: var(--ink);
   --color-muted: var(--muted);
   --color-rule: var(--rule);
+  --color-brass: var(--brass);
+  --color-midnight: var(--midnight);
   --font-sans: var(--font-body);
   --font-display: var(--font-display);
 }
@@ -22,13 +27,49 @@ body {
   background: var(--paper);
   color: var(--ink);
   font-family: var(--font-body), system-ui, sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* the serif has one weight; never let the browser fake a bold */
+[class*="font-display"] {
+  font-weight: 400 !important;
+  letter-spacing: -0.01em;
 }
 
 :focus-visible {
-  outline: 2px solid var(--ink);
+  outline: 2px solid var(--brass);
   outline-offset: 2px;
-  border-radius: 2px;
+  border-radius: 4px;
 }
+
+.card {
+  background: var(--panel);
+  border: 1px solid var(--rule);
+  border-radius: 14px;
+  box-shadow: 0 1px 2px rgba(11, 27, 51, 0.04), 0 8px 24px -16px rgba(11, 27, 51, 0.12);
+}
+
+.btn-primary {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  border-radius: 10px;
+  background: var(--midnight);
+  color: #fff;
+  font-weight: 600;
+  transition: background 0.15s, transform 0.15s;
+}
+.btn-primary:hover { background: #17315a; }
+.btn-primary:disabled { opacity: 0.45; }
+
+/* hero: one scanning line, the single moment of motion on the page */
+@keyframes scan-line {
+  0%, 100% { transform: translateY(0); opacity: 0; }
+  10%, 90% { opacity: 1; }
+  50% { transform: translateY(210px); }
+}
+.scan-line { animation: scan-line 4.5s ease-in-out infinite; }
+@media (prefers-reduced-motion: reduce) { .scan-line { animation: none; opacity: 0; } }
 
 /* Urdu: Arabic-script font for everything, display face included */
 html[lang="ur"] body,

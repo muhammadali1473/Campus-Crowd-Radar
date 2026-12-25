@@ -7,8 +7,8 @@ import { createClient } from '@/lib/supabase/client'
 export type AdminUser = { id: string; name: string; roll: string | null; role: 'student' | 'teacher' | 'admin'; face: boolean }
 export type AdminCourse = { id: string; code: string; name: string; teacherId: string | null; students: string[] }
 
-const field = 'rounded-md border border-rule bg-white px-2 py-1.5 text-sm'
-const btn = 'rounded-md border border-ink px-3 py-1.5 text-sm font-semibold hover:bg-ink hover:text-white disabled:opacity-40'
+const field = 'card px-2 py-1.5 text-sm'
+const btn = 'rounded-lg border border-ink px-3 py-1.5 text-sm font-semibold hover:bg-ink hover:text-white disabled:opacity-40'
 
 export default function AdminPanel({ courses, users }: { courses: AdminCourse[]; users: AdminUser[] }) {
   const router = useRouter()
@@ -37,7 +37,7 @@ export default function AdminPanel({ courses, users }: { courses: AdminCourse[];
 
   return (
     <div className="space-y-8">
-      {error && <p role="alert" className="rounded-md border border-[#c8301f] bg-white p-3 text-sm font-medium text-[#c8301f]">{error}</p>}
+      {error && <p role="alert" className="rounded-lg border border-[#b42a2a] bg-white p-3 text-sm font-medium text-[#b42a2a]">{error}</p>}
 
       <section>
         <h2 className="mb-2 font-[family-name:var(--font-display)] text-3xl font-semibold">Courses</h2>
@@ -64,7 +64,7 @@ export default function AdminPanel({ courses, users }: { courses: AdminCourse[];
           {courses.map((c) => {
             const free = students.filter((s) => !c.students.includes(s.id))
             return (
-              <div key={c.id} className="rounded-md border border-rule bg-white p-4">
+              <div key={c.id} className="card p-4">
                 <div className="flex items-start justify-between gap-2">
                   <div>
                     <h3 className="font-[family-name:var(--font-display)] text-2xl font-semibold leading-tight">{c.name}</h3>
@@ -79,7 +79,7 @@ export default function AdminPanel({ courses, users }: { courses: AdminCourse[];
                   {c.students.map((sid) => (
                     <li key={sid} className="flex items-center gap-1 rounded-full border border-rule px-2.5 py-0.5 text-xs">
                       {nameOf(sid)}
-                      <button aria-label={`Remove ${nameOf(sid)} from ${c.name}`} className="font-bold text-muted hover:text-[#c8301f]" onClick={() => run(supabase.from('enrollments').delete().eq('course_id', c.id).eq('student_id', sid))}>×</button>
+                      <button aria-label={`Remove ${nameOf(sid)} from ${c.name}`} className="font-bold text-muted hover:text-[#b42a2a]" onClick={() => run(supabase.from('enrollments').delete().eq('course_id', c.id).eq('student_id', sid))}>×</button>
                     </li>
                   ))}
                   {c.students.length === 0 && <li className="text-sm text-muted">No students yet.</li>}
@@ -99,7 +99,7 @@ export default function AdminPanel({ courses, users }: { courses: AdminCourse[];
       <section>
         <h2 className="mb-1 font-[family-name:var(--font-display)] text-3xl font-semibold">People</h2>
         <p className="mb-3 text-sm text-muted">Students sign up on their own. Promote someone to teacher here.</p>
-        <div className="overflow-x-auto rounded-md border border-rule bg-white">
+        <div className="overflow-x-auto card">
           <table className="w-full min-w-max text-sm">
             <thead>
               <tr className="border-b border-rule text-left"><th scope="col" className="px-3 py-2">Name</th><th scope="col" className="px-3 py-2">Roll no</th><th scope="col" className="px-3 py-2">Role</th><th scope="col" className="px-3 py-2">Face</th></tr>
@@ -119,8 +119,8 @@ export default function AdminPanel({ courses, users }: { courses: AdminCourse[];
                   <td className="px-3 py-2">
                     {u.face ? (
                       <span className="flex items-center gap-3">
-                        <span style={{ color: '#1f8a70' }}>Enrolled</span>
-                        <button className="font-semibold text-[#c8301f] underline" onClick={() => window.confirm(`Delete the face data of ${u.name}?`) && run(supabase.from('face_templates').delete().eq('student_id', u.id))}>Delete</button>
+                        <span style={{ color: '#0f8a63' }}>Enrolled</span>
+                        <button className="font-semibold text-[#b42a2a] underline" onClick={() => window.confirm(`Delete the face data of ${u.name}?`) && run(supabase.from('face_templates').delete().eq('student_id', u.id))}>Delete</button>
                       </span>
                     ) : (
                       <span className="text-muted">None</span>

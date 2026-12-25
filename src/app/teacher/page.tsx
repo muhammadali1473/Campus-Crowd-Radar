@@ -6,6 +6,7 @@ import { createClient } from '@/lib/supabase/server'
 import { getViewer, HOME } from '@/lib/roles'
 import { clock, shortDate } from '@/lib/stats'
 import StartClassButton from '@/components/StartClassButton'
+import { Icon } from '@/components/Icon'
 
 async function Classes(): Promise<React.ReactNode> {
   await connection()
@@ -23,8 +24,8 @@ async function Classes(): Promise<React.ReactNode> {
   return (
     <div className="mx-auto w-full max-w-6xl space-y-6 px-4 pb-16">
       <div>
-        <h1 className="font-[family-name:var(--font-display)] text-5xl font-bold leading-none">My classes</h1>
-        <p className="mt-2 text-muted">Open a class, then students look at the camera to be marked present.</p>
+        <h1 className="font-[family-name:var(--font-display)] text-6xl leading-none">My classes</h1>
+        <p className="mt-2 text-muted">Open a class and each student is marked present as they face the camera.</p>
       </div>
       {(courses ?? []).length === 0 && <p className="text-muted">No courses assigned to you yet. Ask the department admin.</p>}
       <div className="grid gap-4 sm:grid-cols-2">
@@ -32,17 +33,17 @@ async function Classes(): Promise<React.ReactNode> {
           const o = openByCourse.get(c.id)
           const students = (c.enrollments as unknown as { count: number }[])?.[0]?.count ?? 0
           return (
-            <section key={c.id} className="rounded-md border border-rule bg-white p-4">
+            <section key={c.id} className="card p-4">
               <h2 className="font-[family-name:var(--font-display)] text-3xl font-semibold leading-tight">{c.name}</h2>
-              <p className="text-sm text-muted">{c.code} · {students} students</p>
-              {o && <p className="mt-3 text-sm font-medium" style={{ color: '#1f8a70' }}>Class open since {clock(o.starts_at)} on {shortDate(o.starts_at)}</p>}
+              <p className="text-sm text-muted"><Icon name="users" size={14} className="mr-1 inline" />{c.code} · {students} students</p>
+              {o && <p className="mt-3 text-sm font-medium" style={{ color: '#0f8a63' }}>Class open since {clock(o.starts_at)} on {shortDate(o.starts_at)}</p>}
               <div className="mt-4 flex flex-wrap items-center gap-3">
                 {o ? (
-                  <Link href={`/teacher/session/${o.id}`} className="rounded-md bg-ink px-4 py-2 text-sm font-semibold text-white hover:bg-[#24366a]">Resume class</Link>
+                  <Link href={`/teacher/session/${o.id}`} className="btn-primary px-4 py-2 text-sm "><Icon name="play" size={14} />Resume class</Link>
                 ) : (
                   <StartClassButton courseId={c.id} />
                 )}
-                <Link href={`/teacher/course/${c.id}`} className="text-sm font-semibold underline">Attendance report</Link>
+                <Link href={`/teacher/course/${c.id}`} className="flex items-center gap-1.5 text-sm font-semibold hover:text-brass"><Icon name="chart" size={15} />Attendance report</Link>
               </div>
             </section>
           )

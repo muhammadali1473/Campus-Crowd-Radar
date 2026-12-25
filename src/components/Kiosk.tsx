@@ -6,6 +6,7 @@ import { createClient } from '@/lib/supabase/client'
 import { detectFaces, loadFaceApi, openCamera } from '@/lib/face'
 import { bestMatch, eyeAspectRatio, Verifier, type GalleryEntry } from '@/lib/match'
 import { clock, STATUS_COLOR, type Status } from '@/lib/stats'
+import { Icon, STATUS_ICON } from '@/components/Icon'
 
 export type KioskStudent = { id: string; name: string; roll: string | null }
 type Rec = { status: Status; marked_at: string; method: string }
@@ -118,17 +119,17 @@ export default function Kiosk({ sessionId, courseId, courseName, startsAt, close
         const now = Date.now()
         for (const face of faces) {
           const m = bestMatch(face.descriptor, gallery.current)
-          let color = '#c8301f'
+          let color = '#b42a2a'
           let label = 'Not recognised'
           if (m) {
             const done = recordsRef.current[m.id]
             if (done && done.status !== 'absent') {
-              color = '#1f8a70'
+              color = '#0f8a63'
               label = `${m.name} ✓`
             } else {
               const ear = (eyeAspectRatio(face.landmarks.getLeftEye()) + eyeAspectRatio(face.landmarks.getRightEye())) / 2
               const r = verifier.current.update(m.id, ear, now)
-              color = '#d99a00'
+              color = '#c98a0b'
               label = r.hits < 3 ? m.name : r.ok ? m.name : `${m.name}: blink`
               if (r.ok) void mark(m.id, m.name, m.distance)
             }
@@ -183,30 +184,30 @@ export default function Kiosk({ sessionId, courseId, courseName, startsAt, close
   return (
     <div className="grid gap-6 lg:grid-cols-[1.4fr_1fr]">
       <section aria-label="Camera">
-        <div className="relative overflow-hidden rounded-md border border-rule bg-ink" style={{ aspectRatio: String(ratio) }}>
+        <div className="relative overflow-hidden rounded-lg border border-rule bg-ink" style={{ aspectRatio: String(ratio) }}>
           <video ref={video} playsInline muted className="absolute inset-0 h-full w-full object-fill" />
           <canvas ref={overlay} className="absolute inset-0 h-full w-full" />
-          {camera === 'off' && <p className="absolute inset-0 flex items-center justify-center px-6 text-center text-white/80">{closed ? 'This class is closed.' : 'Start the camera, then ask students to step in front of it one by one.'}</p>}
+          {camera === 'off' && <p className="absolute inset-0 flex items-center justify-center px-6 text-center text-white/80">{closed ? 'This class is closed.' : 'Start the camera and ask students to step forward one at a time.'}</p>}
           {camera === 'loading' && <p className="absolute inset-0 flex items-center justify-center bg-black/50 text-white">Loading face recognition…</p>}
           {banner && (
             <p role="status" className="absolute inset-x-0 top-0 px-4 py-3 text-center text-xl font-bold text-white" style={{ background: banner.color }}>{banner.text}</p>
           )}
         </div>
         <div className="mt-3 flex flex-wrap items-center gap-3">
-          {!closed && camera !== 'on' && <button disabled={camera === 'loading'} onClick={startCamera} className="rounded-md bg-ink px-4 py-2 font-semibold text-white hover:bg-[#24366a] disabled:opacity-50">Start camera</button>}
-          {camera === 'on' && <button onClick={stopCamera} className="rounded-md border border-ink px-4 py-2 font-semibold hover:bg-ink hover:text-white">Stop camera</button>}
-          {!closed && <button onClick={closeClass} className="rounded-md border border-[#c8301f] px-4 py-2 font-semibold text-[#c8301f] hover:bg-[#c8301f] hover:text-white">Close class</button>}
+          {!closed && camera !== 'on' && <button disabled={camera === 'loading'} onClick={startCamera} className="btn-primary px-4 py-2 "><Icon name="camera" size={16} />Start camera</button>}
+          {camera === 'on' && <button onClick={stopCamera} className="flex items-center gap-2 rounded-lg border border-rule bg-white px-4 py-2 font-semibold hover:border-ink"><Icon name="x" size={16} />Stop camera</button>}
+          {!closed && <button onClick={closeClass} className="flex items-center gap-2 rounded-lg border border-[#b42a2a] px-4 py-2 font-semibold text-[#b42a2a] hover:bg-[#b42a2a] hover:text-white"><Icon name="lock" size={16} />Close class</button>}
           {!closed && (
             <label className="flex items-center gap-2 text-sm">
               <input type="checkbox" checked={requireBlink} disabled={camera === 'on'} onChange={(e) => { setRequireBlink(e.target.checked); verifier.current.setRequireBlink(e.target.checked) }} />
-              Ask students to blink (stops photos)
+              Require a blink (guards against photos)
             </label>
           )}
         </div>
         {enrolled !== null && enrolled < students.length && (
           <p className="mt-2 text-sm text-muted">{enrolled} of {students.length} students have enrolled their face. The others can be marked by hand.</p>
         )}
-        {error && <p role="alert" className="mt-2 text-sm font-medium text-[#c8301f]">{error}</p>}
+        {error && <p role="alert" className="mt-2 text-sm font-medium text-[#b42a2a]">{error}</p>}
       </section>
 
       <section aria-label="Roster">
@@ -229,11 +230,11 @@ export default function Kiosk({ sessionId, courseId, courseName, startsAt, close
                 </div>
                 <div className="flex items-center gap-2 text-sm">
                   {r ? (
-                    <span className="font-medium capitalize" style={{ color: STATUS_COLOR[r.status] }}>{r.status}{r.status !== 'absent' && ` ${clock(r.marked_at)}`}{r.method === 'manual' && ' (by hand)'}</span>
+                    <span className="flex items-center gap-1.5 font-medium capitalize" style={{ color: STATUS_COLOR[r.status] }}><Icon name={STATUS_ICON[r.status]} size={15} />{r.status}{r.status !== 'absent' && ` ${clock(r.marked_at)}`}{r.method === 'manual' && ' (by hand)'}</span>
                   ) : (
                     <span className="text-muted">Not yet</span>
                   )}
-                  <select aria-label={`Mark ${s.name} by hand`} value="" onChange={(e) => e.target.value && manual(s.id, e.target.value as Status)} className="rounded-md border border-rule bg-white px-1 py-1 text-xs">
+                  <select aria-label={`Mark ${s.name} by hand`} value="" onChange={(e) => e.target.value && manual(s.id, e.target.value as Status)} className="card px-1 py-1 text-xs">
                     <option value="">Edit</option>
                     <option value="present">Present</option>
                     <option value="late">Late</option>

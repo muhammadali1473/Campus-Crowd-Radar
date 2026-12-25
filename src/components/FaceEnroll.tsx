@@ -91,7 +91,7 @@ export default function FaceEnroll() {
   const active = phase === 'loading' || phase === 'scanning' || phase === 'saving'
   return (
     <div className="space-y-4">
-      <div className="relative overflow-hidden rounded-md border border-rule bg-ink" style={{ aspectRatio: '4 / 3' }}>
+      <div className="relative overflow-hidden rounded-lg border border-rule bg-ink" style={{ aspectRatio: '4 / 3' }}>
         <video ref={video} playsInline muted className="h-full w-full -scale-x-100 object-cover" />
         {!active && phase !== 'done' && <p className="absolute inset-0 flex items-center justify-center px-6 text-center text-white/80">The camera will appear here</p>}
         {phase === 'scanning' && (
@@ -107,8 +107,8 @@ export default function FaceEnroll() {
         <input type="checkbox" className="mt-1 h-4 w-4" checked={consent} onChange={(e) => setConsent(e.target.checked)} disabled={active} />
         <span>I agree to let this app turn my face into a list of numbers to mark my attendance. The photo is not saved. I can delete this data at any time.</span>
       </label>
-      {error && <p role="alert" className="text-sm font-medium text-[#c8301f]">{error}</p>}
-      <button disabled={!consent || active} onClick={start} className="rounded-md bg-ink px-5 py-2.5 font-semibold text-white hover:bg-[#24366a] disabled:opacity-40">
+      {error && <p role="alert" className="text-sm font-medium text-[#b42a2a]">{error}</p>}
+      <button disabled={!consent || active} onClick={start} className="btn-primary px-5 py-2.5 ">
         {active ? 'Scanning…' : 'Start scan'}
       </button>
     </div>

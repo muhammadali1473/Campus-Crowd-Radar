@@ -3,6 +3,7 @@
 import { useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { createClient } from '@/lib/supabase/client'
+import { Icon } from '@/components/Icon'
 
 export default function StartClassButton({ courseId }: { courseId: string }) {
   const router = useRouter()
@@ -12,7 +13,7 @@ export default function StartClassButton({ courseId }: { courseId: string }) {
     <>
       <button
         disabled={busy}
-        className="rounded-md bg-ink px-4 py-2 text-sm font-semibold text-white hover:bg-[#24366a] disabled:opacity-50"
+        className="btn-primary px-4 py-2 text-sm "
         onClick={async () => {
           setBusy(true)
           setError(null)
@@ -25,9 +26,10 @@ export default function StartClassButton({ courseId }: { courseId: string }) {
           router.push(`/teacher/session/${data.id}`)
         }}
       >
+        <Icon name="play" size={14} />
         {busy ? 'Starting…' : 'Start class'}
       </button>
-      {error && <p role="alert" className="w-full text-sm text-[#c8301f]">{error}</p>}
+      {error && <p role="alert" className="w-full text-sm text-[#b42a2a]">{error}</p>}
     </>
   )
 }

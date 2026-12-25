@@ -6,6 +6,8 @@ import { createClient } from '@/lib/supabase/server'
 import { getViewer, HOME } from '@/lib/roles'
 import { MIN_PERCENT, STATUS_COLOR, shortDate, tally, type Status } from '@/lib/stats'
 import DeleteFaceButton from '@/components/DeleteFaceButton'
+import { Icon } from '@/components/Icon'
+import { STATUS_ICON } from '@/components/Icon'
 
 type Row = { status: Status; marked_at: string; class_sessions: { course_id: string; starts_at: string; status: string } }
 
@@ -28,14 +30,14 @@ async function Dashboard(): Promise<React.ReactNode> {
   return (
     <div className="mx-auto w-full max-w-6xl space-y-6 px-4 pb-16">
       <div>
-        <h1 className="font-[family-name:var(--font-display)] text-5xl font-bold leading-none">Hello, {v.name.split(' ')[0]}</h1>
-        <p className="mt-2 text-muted">Your attendance in every course.</p>
+        <h1 className="font-[family-name:var(--font-display)] text-6xl leading-none">Hello, {v.name.split(' ')[0]}</h1>
+        <p className="mt-2 text-muted">Your attendance across all courses.</p>
       </div>
 
-      <section className={`rounded-md border bg-white p-4 ${face ? 'border-rule' : 'border-[#d99a00]'}`}>
+      <section className={`rounded-lg border bg-white p-4 ${face ? 'border-rule' : 'border-[#c98a0b]'}`}>
         {face ? (
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <p className="font-medium"><span style={{ color: '#1f8a70' }}>Face enrolled.</span> The camera can recognise you in class.</p>
+            <p className="font-medium"><span style={{ color: '#0f8a63' }}>Face enrolled.</span> The camera can recognise you in class.</p>
             <div className="flex gap-3 text-sm">
               <Link href="/student/enrol" className="font-semibold underline">Scan again</Link>
               <DeleteFaceButton />
@@ -44,7 +46,7 @@ async function Dashboard(): Promise<React.ReactNode> {
         ) : (
           <div className="flex flex-wrap items-center justify-between gap-3">
             <p className="font-medium">You have not enrolled your face yet. The class camera cannot mark you present until you do.</p>
-            <Link href="/student/enrol" className="rounded-md bg-ink px-4 py-2 text-sm font-semibold text-white hover:bg-[#24366a]">Enrol my face</Link>
+            <Link href="/student/enrol" className="btn-primary px-4 py-2 text-sm "><Icon name="scan" size={16} />Enrol my face</Link>
           </div>
         )}
       </section>
@@ -56,20 +58,20 @@ async function Dashboard(): Promise<React.ReactNode> {
           const t = tally(mine.map((r) => r.status))
           const low = t.pct !== null && t.pct < MIN_PERCENT
           return (
-            <section key={c.id} className="rounded-md border border-rule bg-white p-4">
+            <section key={c.id} className="card p-4">
               <h2 className="font-[family-name:var(--font-display)] text-2xl font-semibold leading-tight">{c.name}</h2>
               <p className="text-sm text-muted">{c.code}</p>
-              <p className="mt-3 font-[family-name:var(--font-display)] text-6xl font-bold leading-none tabular-nums" style={{ color: low ? '#c8301f' : undefined }}>{t.pct === null ? '–' : `${t.pct}%`}</p>
+              <p className="mt-3 font-[family-name:var(--font-display)] text-6xl leading-none tabular-nums" style={{ color: low ? '#b42a2a' : undefined }}>{t.pct === null ? '–' : `${t.pct}%`}</p>
               <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-rule" role="progressbar" aria-label={`${c.name} attendance`} aria-valuenow={t.pct ?? 0} aria-valuemin={0} aria-valuemax={100}>
-                <div className="h-full rounded-full" style={{ width: `${t.pct ?? 0}%`, background: low ? '#c8301f' : '#1f8a70' }} />
+                <div className="h-full rounded-full" style={{ width: `${t.pct ?? 0}%`, background: low ? '#b42a2a' : '#0f8a63' }} />
               </div>
               <p className="mt-2 text-sm text-muted">Present {t.present} · Late {t.late} · Absent {t.absent}</p>
-              {low && <p className="mt-1 text-sm font-semibold text-[#c8301f]">Below {MIN_PERCENT}%. You risk not being allowed in the exam.</p>}
+              {low && <p className="mt-1 text-sm font-semibold text-[#b42a2a]">Below {MIN_PERCENT}%. You risk not being allowed in the exam.</p>}
               <ul className="mt-3 divide-y divide-rule border-t border-rule text-sm">
                 {mine.slice(0, 5).map((r, i) => (
                   <li key={i} className="flex justify-between py-1.5">
                     <span>{shortDate(r.class_sessions.starts_at)}</span>
-                    <span className="font-medium capitalize" style={{ color: STATUS_COLOR[r.status] }}>{r.status}</span>
+                    <span className="flex items-center gap-1.5 font-medium capitalize" style={{ color: STATUS_COLOR[r.status] }}><Icon name={STATUS_ICON[r.status]} size={14} />{r.status}</span>
                   </li>
                 ))}
                 {mine.length === 0 && <li className="py-1.5 text-muted">No classes yet.</li>}

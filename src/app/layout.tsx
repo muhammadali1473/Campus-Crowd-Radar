@@ -1,13 +1,13 @@
 import type { Metadata } from "next";
-import { Barlow_Condensed, Public_Sans, Noto_Sans_Arabic } from "next/font/google";
+import { Instrument_Serif, Hanken_Grotesk, Noto_Sans_Arabic } from "next/font/google";
 import { Suspense } from "react";
 import SiteHeader from "@/components/SiteHeader";
 import "./globals.css";
 
-const display = Barlow_Condensed({
+const display = Instrument_Serif({
   variable: "--font-display",
   subsets: ["latin"],
-  weight: ["500", "600", "700"],
+  weight: "400",
 });
 
 const urdu = Noto_Sans_Arabic({
@@ -15,12 +15,12 @@ const urdu = Noto_Sans_Arabic({
   subsets: ["arabic"],
 });
 
-const body = Public_Sans({
+const body = Hanken_Grotesk({
   variable: "--font-body",
   subsets: ["latin"],
 });
 
-export const viewport = { themeColor: "#eef1f4" };
+export const viewport = { themeColor: "#0b1b33" };
 
 export const metadata: Metadata = {
   title: "Face Attendance",
