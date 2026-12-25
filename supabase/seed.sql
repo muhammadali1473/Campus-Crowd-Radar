@@ -18,10 +18,10 @@ on conflict (slug) do update set
   description = excluded.description, capacity = excluded.capacity, map_x = excluded.map_x, map_y = excluded.map_y;
 
 -- Rough real-map position, only for spots that have none yet (an admin's placements are never overwritten).
--- Starts around Jalala, Mardan; drag each spot onto its building in Admin > Place spots on the map.
+-- Starts around the UET Mardan pin on Google Maps (34.1990191, 72.0197985); drag each spot onto its building in Admin > Place spots on the map.
 update public.spots set
-  lat = 34.3226 + (50 - map_y) * 0.00004,
-  lng = 71.9065 + (map_x - 50) * 0.000048
+  lat = 34.1990191 + (50 - map_y) * 0.00004,
+  lng = 72.0197985 + (map_x - 50) * 0.000048
 where lat is null or lng is null;
 
 -- remove places that are not part of UET Mardan's list (this also removes their check-ins)

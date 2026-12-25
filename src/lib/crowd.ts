@@ -12,7 +12,7 @@ export type Spot = {
   lng: number | null
 }
 
-export const CAMPUS_CENTER = { lat: 34.3226, lng: 71.9065 }
+export const CAMPUS_CENTER = { lat: 34.1990191, lng: 72.0197985 }
 
 // Straight-line distance in metres between two map points.
 export function metresBetween(a: { lat: number; lng: number }, b: { lat: number; lng: number }): number {
