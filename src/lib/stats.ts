@@ -32,8 +32,11 @@ export function todayKey(): string {
   return dayKey(new Date())
 }
 
+// A real calendar day written YYYY-MM-DD. Impossible dates such as 2026-02-30 are rejected, not rolled into March.
 export function isDayKey(s: unknown): s is string {
-  return typeof s === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(s) && !Number.isNaN(new Date(`${s}T00:00:00+05:00`).getTime())
+  if (typeof s !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(s)) return false
+  const d = new Date(`${s}T12:00:00+05:00`)
+  return !Number.isNaN(d.getTime()) && dayKey(d) === s
 }
 
 // Start and end (ISO, UTC) of one campus day.

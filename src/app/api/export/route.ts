@@ -3,6 +3,7 @@ import { createClient } from '@/lib/supabase/server'
 import { requireRole } from '@/lib/roles'
 import { clockSec, dayKey, dayRange, isDayKey } from '@/lib/stats'
 
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 const cell = (v: unknown) => `"${String(v ?? '').replace(/"/g, '""')}"`
 
 // Attendance as CSV. Filters (all optional): ?date=YYYY-MM-DD (one day), ?course=<id>, ?student=<id>.
@@ -14,6 +15,7 @@ export async function GET(request: Request) {
   const student = q.get('student')
   const date = q.get('date')
   if (date && !isDayKey(date)) return NextResponse.json({ error: 'Bad date' }, { status: 400 })
+  if ((course && !UUID.test(course)) || (student && !UUID.test(student))) return NextResponse.json({ error: 'Bad course or student id' }, { status: 400 })
 
   const supabase = await createClient()
   let query = supabase
