@@ -5,11 +5,12 @@ import Link from 'next/link'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { createClient } from '@/lib/supabase/client'
 import { Icon, Logo } from '@/components/Icon'
+import { STUDENT_PORTAL } from '@/lib/features'
 
 function LoginForm() {
   const router = useRouter()
   const params = useSearchParams()
-  const [mode, setMode] = useState<'signin' | 'signup'>(params.get('mode') === 'signup' ? 'signup' : 'signin')
+  const [mode, setMode] = useState<'signin' | 'signup'>(STUDENT_PORTAL && params.get('mode') === 'signup' ? 'signup' : 'signin')
   const [fullName, setFullName] = useState('')
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
@@ -50,7 +51,7 @@ function LoginForm() {
         <Logo size={44} />
         <div>
           <p className="font-[family-name:var(--font-display)] text-4xl leading-tight">Look at the camera. You are present.</p>
-          <p className="mt-3 text-sm leading-relaxed text-[#b8c2d3]">Attendance for UET Mardan classes, without roll calls or sign-in sheets.</p>
+          <p className="mt-3 text-sm leading-relaxed text-[#b8c2d3]">Attendance for UET Mardan classes, taken by the teacher&apos;s camera. No roll calls or sign-in sheets.</p>
         </div>
       </div>
       <form onSubmit={submit} className="space-y-4 p-7 md:p-9">
@@ -71,10 +72,12 @@ function LoginForm() {
           {loading ? 'Please wait' : mode === 'signin' ? 'Sign in' : 'Create account'}
           {!loading && <Icon name="arrow" size={16} />}
         </button>
-        <button type="button" onClick={() => setMode(mode === 'signin' ? 'signup' : 'signin')} className="w-full text-sm font-semibold underline decoration-brass underline-offset-4">
-          {mode === 'signin' ? 'New student? Create an account' : 'Already registered? Sign in'}
-        </button>
-        <p className="text-center text-xs text-muted">Teacher accounts are issued by the department administrator.</p>
+        {STUDENT_PORTAL && (
+          <button type="button" onClick={() => setMode(mode === 'signin' ? 'signup' : 'signin')} className="w-full text-sm font-semibold underline decoration-brass underline-offset-4">
+            {mode === 'signin' ? 'New student? Create an account' : 'Already registered? Sign in'}
+          </button>
+        )}
+        <p className="text-center text-xs text-muted">Accounts are issued by the department administrator.</p>
         <Link href="/" className="block text-center text-sm text-muted hover:text-ink">Back to home</Link>
       </form>
     </div>

@@ -1,8 +1,11 @@
 # Face Attendance: 3-minute demo (Muhammad Ali, 24MDB-CS612, UET Mardan)
 
+## Scope of this version
+This first version is for **teachers and the department admin only**. Students do not log in. They only stand in front of the teacher's camera. A page where students check their own attendance is planned for the next version (it is already written but switched off in `src/lib/features.ts`).
+
 ## Say first (20 seconds)
 "Taking attendance wastes class time, and students can mark attendance for friends.
-My project does it by face. A student registers once. After that, attendance is automatic: the camera recognises them, and anyone not scanned is marked absent."
+My project does it by face. A student introduces themselves to the teacher's camera once. After that, attendance is automatic: the camera recognises them, and anyone not scanned is marked absent."
 
 ## Before you present (5 minutes)
 1. Sign in as the teacher on the laptop with a webcam. Open **My classes**, then **Open the classroom screen**. Click **Start classroom screen** and allow the camera.
@@ -21,7 +24,7 @@ My project does it by face. A student registers once. After that, attendance is 
 2. **Automatic attendance (45 s):** the class is already open (it opened from the timetable). The classmate steps in front of the camera and blinks once. A big green *Welcome, Ali* appears with a beep, and their name turns green in the roster. Nobody pressed a button.
 3. Hold up a photo of the classmate: it does **not** mark them (blink check).
 4. **Absent is automatic (15 s):** at the class end time, or after you close it, everyone not scanned is marked **Absent**. (Use *Close class* if you do not want to wait.)
-5. **Report (30 s):** open **Attendance report**: students by date, percentages, a red warning under 75%, and a CSV download. On a student's phone, they see their own percentage.
+5. **Report (30 s):** open **Attendance report**: students by date, percentages, a red warning under 75%, and a CSV download. 
 
 ## Say last (20 seconds)
 "No roll call, no proxy attendance. Register once, then it runs by itself.

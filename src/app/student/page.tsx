@@ -6,6 +6,7 @@ import { createClient } from '@/lib/supabase/server'
 import { getViewer, HOME } from '@/lib/roles'
 import { MIN_PERCENT, STATUS_COLOR, shortDate, tally, type Status } from '@/lib/stats'
 import DeleteFaceButton from '@/components/DeleteFaceButton'
+import { STUDENT_PORTAL } from '@/lib/features'
 import { Icon } from '@/components/Icon'
 import { STATUS_ICON } from '@/components/Icon'
 
@@ -16,6 +17,15 @@ async function Dashboard(): Promise<React.ReactNode> {
   const v = await getViewer()
   if (!v) redirect('/login?next=/student')
   if (v.role !== 'student') redirect(HOME[v.role])
+  if (!STUDENT_PORTAL) {
+    return (
+      <div className="mx-auto w-full max-w-3xl space-y-4 px-4 pb-16">
+        <h1 className="font-[family-name:var(--font-display)] text-6xl leading-none">Coming soon</h1>
+        <p className="max-w-xl text-lg leading-relaxed text-muted">Attendance is taken by your teacher&apos;s camera. A page where you can check your own attendance is on its way.</p>
+        <p className="card inline-block px-4 py-3 text-sm">Your attendance ID: <span className="font-semibold tabular-nums">{v.code ?? '-'}</span></p>
+      </div>
+    )
+  }
   const supabase = await createClient()
   await supabase.rpc('close_overdue_sessions')
 

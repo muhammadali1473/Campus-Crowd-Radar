@@ -6,9 +6,9 @@ import { getViewer, HOME } from '@/lib/roles'
 import { Icon, type IconName } from '@/components/Icon'
 
 const STEPS: { icon: IconName; title: string; text: string }[] = [
-  { icon: 'scan', title: 'Enrol once', text: 'A three-second scan on the student’s own device. Only a numeric template is stored, never the photograph.' },
-  { icon: 'camera', title: 'Recognised on arrival', text: 'The teacher opens the class. Each student steps up to the camera and is marked present, or late after fifteen minutes.' },
-  { icon: 'chart', title: 'Absence recorded automatically', text: 'When the class closes, anyone not scanned is marked absent. Reports, percentages and warnings follow.' },
+  { icon: 'scan', title: 'Introduce once', text: 'A new face types their name at the classroom camera and receives a unique code. Only a numeric template is stored, never the photograph.' },
+  { icon: 'camera', title: 'Recognised on arrival', text: 'Classes open by themselves from the timetable. Each person steps up to the camera and is marked present, or late after fifteen minutes.' },
+  { icon: 'chart', title: 'Absence recorded automatically', text: 'When the class closes, anyone not scanned is marked absent. Reports, percentages and warnings follow for the teacher.' },
 ]
 
 const ROSTER = [
@@ -33,7 +33,6 @@ async function Landing(): Promise<React.ReactNode> {
               <Link href="/login" className="inline-flex items-center gap-2 rounded-[10px] bg-[#c4a068] px-5 py-3 font-semibold text-midnight hover:bg-[#d2b27d]">
                 Sign in <Icon name="arrow" size={16} />
               </Link>
-              <Link href="/login?mode=signup" className="inline-flex items-center rounded-[10px] border border-white/25 px-5 py-3 font-semibold hover:border-white/60">Create student account</Link>
             </div>
           </div>
 
@@ -79,7 +78,7 @@ async function Landing(): Promise<React.ReactNode> {
       <section className="card mt-4 flex flex-wrap items-center gap-4 p-5">
         <Icon name="shield" size={26} className="text-brass" />
         <p className="min-w-0 flex-1 text-sm leading-relaxed text-muted">
-          <span className="font-semibold text-ink">Your privacy comes first.</span> Recognition runs in the browser. The photograph is never saved or uploaded, enrolment needs your consent, and you can delete your data at any time.
+          <span className="font-semibold text-ink">Your privacy comes first.</span> Recognition runs in the browser. The photograph is never saved or uploaded, registration needs consent, and the administrator can delete anyone&apos;s face data at any time.
         </p>
       </section>
 

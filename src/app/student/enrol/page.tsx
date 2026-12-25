@@ -4,12 +4,13 @@ import { connection } from 'next/server'
 import { redirect } from 'next/navigation'
 import { getViewer, HOME } from '@/lib/roles'
 import FaceEnroll from '@/components/FaceEnroll'
+import { STUDENT_PORTAL } from '@/lib/features'
 
 async function Guard(): Promise<React.ReactNode> {
   await connection()
   const v = await getViewer()
   if (!v) redirect('/login?next=/student/enrol')
-  if (v.role !== 'student') redirect(HOME[v.role])
+  if (v.role !== 'student' || !STUDENT_PORTAL) redirect(HOME[v.role])
   return <FaceEnroll />
 }
 
