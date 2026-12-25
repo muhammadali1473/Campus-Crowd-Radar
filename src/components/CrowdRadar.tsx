@@ -219,17 +219,7 @@ export default function CrowdRadar({ spots, initialCounts, initialNet, userId, i
               <li key={s.id} onClick={() => setSelected(s.id)} className={`grid grid-cols-[1fr_auto] items-center gap-x-4 gap-y-2 py-4 ps-3 pe-1 ${selected === s.id ? 'bg-white' : ''}`} style={{ borderInlineStart: `4px solid ${selected === s.id ? color : 'transparent'}` }}>
                 <div>
                   <h3 className="flex items-center gap-2 font-[family-name:var(--font-display)] text-2xl font-semibold leading-tight">
-                    {userId && (
-                      <button
-                        aria-pressed={isFav}
-                        aria-label={t(isFav ? 'unfavourite' : 'favourite', { n: nameOf(s) })}
-                        onClick={(e) => { e.stopPropagation(); toggleFav(s.id) }}
-                        className="text-xl leading-none"
-                        style={{ color: isFav ? '#d99a00' : '#5b6678' }}
-                      >
-                        {isFav ? '★' : '☆'}
-                      </button>
-                    )}
+                    {isFav && <span aria-hidden="true" style={{ color: '#d99a00' }}>★</span>}
                     {nameOf(s)}
                   </h3>
                   <p className="flex flex-wrap items-center gap-x-2 text-sm">
@@ -240,14 +230,19 @@ export default function CrowdRadar({ spots, initialCounts, initialNet, userId, i
                   {hasReports && <p className="text-xs text-muted">{t('adjusted')}</p>}
                 </div>
                 <p className="shrink-0 text-end font-[family-name:var(--font-display)] leading-none tabular-nums">
-                  <span className={`font-bold ${wait === 0 ? 'text-2xl sm:text-4xl' : 'text-3xl sm:text-4xl'}`}>{wait === 0 ? t('noWait') : wait}</span>
-                  <span className="block text-sm font-medium text-muted">{wait === 0 ? t('rightNow') : t('minWait')}</span>
+                  {wait === 0 ? (
+                    <span className="text-lg font-semibold text-muted">{t('noWait')}</span>
+                  ) : (
+                    <>
+                      <span className="text-3xl font-bold">{wait}</span>
+                      <span className="block text-sm font-medium text-muted">{t('minWait')}</span>
+                    </>
+                  )}
                 </p>
                 <div className="col-span-2 h-1 overflow-hidden rounded-full bg-rule" role="progressbar" aria-label={`${nameOf(s)}`} aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100}>
                   <div className="h-full rounded-full transition-all duration-700" style={{ width: `${pct}%`, background: color }} />
                 </div>
                 <div className="col-span-2 flex flex-wrap items-center justify-end gap-x-3 gap-y-1">
-                  {bestTimes[s.id] != null && <span className="text-sm text-muted">{t('bestTime', { t: formatHour(bestTimes[s.id]!) })}</span>}
                   {userId ? (
                     here ? (
                       <button disabled={busy} onClick={(e) => { e.stopPropagation(); leave() }} className="rounded-md border border-ink px-3 py-1.5 text-sm font-semibold hover:bg-ink hover:text-white disabled:opacity-50">
@@ -262,18 +257,30 @@ export default function CrowdRadar({ spots, initialCounts, initialNet, userId, i
                     <Link href="/login" className="text-sm font-semibold underline">{t('signInToCheck')}</Link>
                   )}
                 </div>
-                <div className="col-span-2 flex gap-4 text-xs">
-                  <button onClick={(e) => { e.stopPropagation(); report(s.id, 'busier') }} className="font-semibold text-muted underline hover:text-ink">{t('reportBusier')}</button>
-                  <button onClick={(e) => { e.stopPropagation(); report(s.id, 'quieter') }} className="font-semibold text-muted underline hover:text-ink">{t('reportQuieter')}</button>
-                </div>
+                <details className="col-span-2 text-xs" onClick={(e) => e.stopPropagation()}>
+                  <summary className="cursor-pointer font-semibold text-muted hover:text-ink">{t('more')}</summary>
+                  <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-2">
+                    {bestTimes[s.id] != null && <span className="text-muted">{t('bestTime', { t: formatHour(bestTimes[s.id]!) })}</span>}
+                    {userId && (
+                      <button aria-pressed={isFav} onClick={() => toggleFav(s.id)} className="font-semibold underline">
+                        {isFav ? '★' : '☆'} {t(isFav ? 'unfavourite' : 'favourite', { n: nameOf(s) })}
+                      </button>
+                    )}
+                    <button onClick={() => report(s.id, 'busier')} className="font-semibold text-muted underline hover:text-ink">{t('reportBusier')}</button>
+                    <button onClick={() => report(s.id, 'quieter')} className="font-semibold text-muted underline hover:text-ink">{t('reportQuieter')}</button>
+                  </div>
+                </details>
               </li>
             )
           })}
         </ul>
       </section>
-      <div className="lg:col-start-1 lg:row-start-2">
-        <RoutePlanner spots={spots} counts={effCounts} profile={profile} nowMs={nowMs} nameOf={nameOf} />
-      </div>
+      <details className="rounded-md border border-rule bg-white p-4 lg:col-start-1 lg:row-start-2">
+        <summary className="cursor-pointer font-[family-name:var(--font-display)] text-2xl font-semibold">{t('moreTools')}</summary>
+        <div className="mt-3">
+          <RoutePlanner spots={spots} counts={effCounts} profile={profile} nowMs={nowMs} nameOf={nameOf} />
+        </div>
+      </details>
     </div>
   )
 }
