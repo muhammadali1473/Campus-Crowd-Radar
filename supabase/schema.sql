@@ -281,6 +281,23 @@ create trigger profiles_student_code before insert on public.profiles
   for each row execute function public.assign_student_code();
 update public.profiles set student_code = 'FA-' || lpad(nextval('public.student_code_seq')::text, 5, '0') where student_code is null;
 
+-- Every face the classroom camera should know: students on any course the caller teaches (all students for an admin).
+-- Recognition must work even when no class is running, so this is not tied to one class.
+create or replace function public.my_face_gallery()
+returns table(student_id uuid, full_name text, descriptors jsonb)
+language plpgsql stable security definer set search_path = public as $$
+begin
+  if auth.uid() is null then raise exception 'not allowed'; end if;
+  return query
+    select f.student_id, p.full_name, f.descriptors
+    from public.face_templates f join public.profiles p on p.id = f.student_id
+    where public.is_admin() or exists (
+      select 1 from public.enrollments e join public.courses c on c.id = e.course_id
+      where e.student_id = f.student_id and c.teacher_id = auth.uid());
+end $$;
+revoke execute on function public.my_face_gallery() from public, anon;
+grant execute on function public.my_face_gallery() to authenticated;
+
 -- Called by the classroom screen every minute. Closes finished classes (absent for the rest) and opens
 -- the class whose timetable slot is running now (from 10 minutes before the start). Only for courses the caller teaches.
 create or replace function public.sync_sessions() returns int

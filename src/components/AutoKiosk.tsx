@@ -91,6 +91,13 @@ export default function AutoKiosk() {
     setActiveId((cur) => (cur && list.some((s) => s.id === cur) ? cur : list[0]?.id ?? null))
   }, [supabase])
 
+  // every face this teacher's camera should know, whether or not a class is running right now
+  const loadGallery = useCallback(async () => {
+    const g = await supabase.rpc('my_face_gallery')
+    if (g.error) return
+    gallery.current = (g.data ?? []).map((x: { student_id: string; full_name: string; descriptors: number[][] }) => ({ id: x.student_id, name: x.full_name, descriptors: x.descriptors }))
+  }, [supabase])
+
   useEffect(() => {
     const first = setTimeout(sync, 0)
     const t = setInterval(sync, 60000)
@@ -109,28 +116,28 @@ export default function AutoKiosk() {
         setRegCourse((c) => c || data[0].id)
       })
     void load()
+    void loadGallery()
     // straight after signing in the first requests can run before the session is ready: ask again once it is
     const { data: sub } = supabase.auth.onAuthStateChange((_event, session) => {
       if (!session) return
       void load()
       void sync()
+      void loadGallery()
     })
     return () => sub.subscription.unsubscribe()
-  }, [supabase, sync])
+  }, [supabase, sync, loadGallery])
 
   // load roster, records and face gallery for the running class
   useEffect(() => {
     if (!active) {
       recordsRef.current = {}
-      gallery.current = []
       return
     }
     let cancelled = false
     ;(async () => {
-      const [r, a, g] = await Promise.all([
+      const [r, a] = await Promise.all([
         supabase.from('enrollments').select('profiles(id,full_name,roll_no,student_code)').eq('course_id', active.course_id),
         supabase.from('attendance').select('student_id,status,marked_at,method').eq('session_id', active.id),
-        supabase.rpc('course_face_gallery', { p_course: active.course_id }),
       ])
       if (cancelled) return
       setRoster(
@@ -141,7 +148,6 @@ export default function AutoKiosk() {
       )
       recordsRef.current = Object.fromEntries((a.data ?? []).map((x) => [x.student_id, { status: x.status as Status, marked_at: x.marked_at, method: x.method }]))
       setRecords(recordsRef.current)
-      gallery.current = (g.data ?? []).map((x: { student_id: string; full_name: string; descriptors: number[][] }) => ({ id: x.student_id, name: x.full_name, descriptors: x.descriptors }))
     })()
     return () => {
       cancelled = true
@@ -227,10 +233,7 @@ export default function AutoKiosk() {
       beep.ok()
       setConsent(false)
       await loadRegStudents(regCourse)
-      if (active && active.course_id === regCourse) {
-        const g = await supabase.rpc('course_face_gallery', { p_course: active.course_id })
-        gallery.current = (g.data ?? []).map((x: { student_id: string; full_name: string; descriptors: number[][] }) => ({ id: x.student_id, name: x.full_name, descriptors: x.descriptors }))
-      }
+      await loadGallery()
     } else {
       setRegMessage(body.error ?? 'Could not register this student.')
       beep.fail()
@@ -258,10 +261,9 @@ export default function AutoKiosk() {
     setWalkRoll('')
     setWalkConsent(false)
     unknownSince.current = null
+    await loadGallery()
     if (active && courseId === active.course_id) {
       setRoster((x) => [...x, { id: st.id, name: st.name, roll: st.roll, code: st.code }])
-      const g = await supabase.rpc('course_face_gallery', { p_course: active.course_id })
-      gallery.current = (g.data ?? []).map((x: { student_id: string; full_name: string; descriptors: number[][] }) => ({ id: x.student_id, name: x.full_name, descriptors: x.descriptors }))
       const m = await supabase.rpc('mark_attendance', { p_session: active.id, p_student: st.id, p_method: 'face', p_confidence: 0 })
       if (m.data === 'present' || m.data === 'late') setRec(st.id, { status: m.data as Status, marked_at: new Date().toISOString(), method: 'face' })
     }
@@ -354,6 +356,9 @@ export default function AutoKiosk() {
               if (!activeRef.current) {
                 color = '#c4a068'
                 label = who
+              } else if (!st) {
+                color = '#c4a068'
+                label = `${m.name}: not in this class`
               } else if (done && done.status !== 'absent') {
                 color = '#0f8a63'
                 label = `${who} ✓`
@@ -413,6 +418,15 @@ export default function AutoKiosk() {
     document.addEventListener('visibilitychange', onVisible)
     return () => document.removeEventListener('visibilitychange', onVisible)
   }, [])
+
+  // no timetable slot right now? start the chosen course by hand
+  async function startNow() {
+    if (!regCourse) return
+    setError(null)
+    const { error: err } = await supabase.from('class_sessions').insert({ course_id: regCourse })
+    if (err) return setError(err.message)
+    await sync()
+  }
 
   async function markByCode() {
     const v = codeInput.trim().toLowerCase()
@@ -522,6 +536,9 @@ export default function AutoKiosk() {
           <p className="text-sm text-muted">
             {active ? `${clock(active.starts_at)} to ${clock(active.ends_at)} · ${live ? 'live' : 'connecting'}` : 'Classes open and close by themselves from the timetable.'}
           </p>
+          {!active && courses.length > 0 && (
+            <button onClick={startNow} className="btn-primary mt-3 px-4 py-2 text-sm"><Icon name="play" size={14} />Start {courses.find((c) => c.id === regCourse)?.name ?? 'class'} now</button>
+          )}
           {sessions.length > 1 && (
             <select aria-label="Choose the class" value={activeId ?? ''} onChange={(e) => setActiveId(e.target.value)} className={`${input} mt-2`}>
               {sessions.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}

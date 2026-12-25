@@ -103,6 +103,19 @@ try {
     await db.query('delete from public.class_sessions where slot_id = $1', [slot])
     await db.query('delete from public.course_slots where id = $1', [slot])
   }
+  // ---- recognition must work with no class running: the gallery covers every course the teacher teaches
+  const faceRow = Array.from({ length: 128 }, (_, i) => Math.sin(i))
+  await db.query("insert into public.face_templates(student_id, descriptors) values ($1, $2) on conflict (student_id) do update set descriptors = excluded.descriptors", [ids['student05@attendance.demo'], JSON.stringify([faceRow])])
+  try {
+    const gal = await teacher.rpc('my_face_gallery')
+    assert.ifError(gal.error)
+    assert.ok(gal.data.some((g) => g.student_id === ids['student05@attendance.demo'])); ok('teacher gets the faces of students on any of their courses')
+    assert.ok((await anonymous.rpc('my_face_gallery')).error); ok('anonymous cannot read faces')
+    const sgal = await student.rpc('my_face_gallery')
+    assert.equal(sgal.data?.length ?? 0, 0); ok('a student gets no faces')
+  } finally {
+    await db.query('delete from public.face_templates where student_id = $1', [ids['student05@attendance.demo']])
+  }
   console.log('\nall database checks passed')
 } finally {
   if (sessionId) await db.query('delete from public.class_sessions where id = $1', [sessionId])
