@@ -9,6 +9,13 @@ My project does it by face. A student registers once. After that, attendance is 
 2. In the admin account, make sure the course has a timetable slot that covers the demo time (Administration, Courses, Weekly timetable). The class then opens by itself.
 3. Register 2 or 3 classmates (next section) so the demo is real.
 
+## Simplest flow: a new face introduces itself
+1. A person who has never been seen stands in front of the camera. After a moment the screen says **New face. Who are you?**
+2. They type their name (roll number optional), tick the consent box and press **Register and mark me present**. The camera takes three quick scans.
+3. They get a unique ID code (for example FA-00019), are enrolled in the class, and are marked present at once.
+4. The next time, the camera recognises them by itself and marks them present. No typing.
+5. When the class closes, everyone enrolled who was not scanned is marked absent. Tomorrow the same happens again.
+
 ## Demo (2 minutes)
 1. **Register (30 s):** on the classroom screen, under *Register a student*, choose a classmate, tick the consent box and press **Scan face**. They follow the three prompts. The page says they are registered. If they are not on the list, use *Add them* (name and roll number).
 2. **Automatic attendance (45 s):** the class is already open (it opened from the timetable). The classmate steps in front of the camera and blinks once. A big green *Welcome, Ali* appears with a beep, and their name turns green in the roster. Nobody pressed a button.

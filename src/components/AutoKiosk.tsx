@@ -39,7 +39,6 @@ export default function AutoKiosk() {
   const [camera, setCamera] = useState<'off' | 'loading' | 'on'>('off')
   const [requireBlink, setRequireBlink] = useState(true)
   const [banner, setBanner] = useState<Banner | null>(null)
-  const [unknown, setUnknown] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [live, setLive] = useState(false)
 
@@ -57,8 +56,13 @@ export default function AutoKiosk() {
   const activeRef = useRef(activeId)
   const rosterRef = useRef<Student[]>([])
   const [codeInput, setCodeInput] = useState('')
+  const [walkOpen, setWalkOpen] = useState(false)
+  const [walkName, setWalkName] = useState('')
+  const [walkRoll, setWalkRoll] = useState('')
+  const [walkConsent, setWalkConsent] = useState(false)
   const recordsRef = useRef(records)
-  const regRef = useRef<{ student: string; samples: number[][]; last: number } | null>(null)
+  const regRef = useRef<{ student: string; samples: number[][]; last: number; walkin?: { name: string; roll: string } } | null>(null)
+  const walkSnooze = useRef(0)
   const active = sessions.find((s) => s.id === activeId) ?? null
 
   useEffect(() => {
@@ -223,6 +227,46 @@ export default function AutoKiosk() {
     }
   }
 
+  // A face the camera has never seen: save the person with the name they type, give them a code, enrol them
+  // in this course, store their face and mark them present. Next time they are recognised by themselves.
+  async function submitWalkin(w: { name: string; roll: string }, samples: number[][]) {
+    const courseId = active?.course_id ?? regCourse
+    const res = await fetch('/api/faces/walkin', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ fullName: w.name, rollNo: w.roll, courseId, descriptors: samples, consent: true }) })
+    const body = await res.json().catch(() => ({}))
+    regRef.current = null
+    setRegStatus(null)
+    walkSnooze.current = Date.now() + 10000
+    if (!res.ok) {
+      flash({ title: 'Not registered', sub: body.error ?? 'Please try again.', color: STATUS_COLOR.absent })
+      setRegMessage(body.error ?? 'Could not register.')
+      beep.fail()
+      return
+    }
+    const st = body.student as { id: string; name: string; roll: string | null; code: string | null }
+    setWalkOpen(false)
+    setWalkName('')
+    setWalkRoll('')
+    setWalkConsent(false)
+    unknownSince.current = null
+    if (active && courseId === active.course_id) {
+      setRoster((x) => [...x, { id: st.id, name: st.name, roll: st.roll, code: st.code }])
+      const g = await supabase.rpc('course_face_gallery', { p_course: active.course_id })
+      gallery.current = (g.data ?? []).map((x: { student_id: string; full_name: string; descriptors: number[][] }) => ({ id: x.student_id, name: x.full_name, descriptors: x.descriptors }))
+      const m = await supabase.rpc('mark_attendance', { p_session: active.id, p_student: st.id, p_method: 'face', p_confidence: 0 })
+      if (m.data === 'present' || m.data === 'late') setRec(st.id, { status: m.data as Status, marked_at: new Date().toISOString(), method: 'face' })
+    }
+    flash({ title: `Welcome, ${st.name}`, sub: [st.roll, st.code, active ? 'Registered and marked present' : 'Registered'].filter(Boolean).join(' · '), color: STATUS_COLOR.present })
+    beep.ok()
+    await loadRegStudents(regCourse)
+  }
+
+  function startWalkin() {
+    if (walkName.trim().length < 2 || !walkConsent) return
+    setRegMessage(null)
+    regRef.current = { student: '', samples: [], last: 0, walkin: { name: walkName.trim(), roll: walkRoll.trim() } }
+    setRegStatus({ step: 0, hint: '' })
+  }
+
   async function startCamera() {
     unlockSound()
     setError(null)
@@ -276,7 +320,8 @@ export default function AutoKiosk() {
               if (reg.samples.length >= SAMPLES) {
                 const done = { ...reg }
                 regRef.current = null
-                await submitRegistration(done.student, done.samples)
+                if (done.walkin) await submitWalkin(done.walkin, done.samples)
+                else await submitRegistration(done.student, done.samples)
               }
             }
           }
@@ -328,10 +373,11 @@ export default function AutoKiosk() {
           if (sawUnknown) {
             lastUnknownSeen.current = now
             unknownSince.current ??= now
-            if (now - unknownSince.current > 2500) setUnknown(true)
+            if (now - unknownSince.current > 2500) {
+              if (now > walkSnooze.current) setWalkOpen(true)
+            }
           } else if (now - lastUnknownSeen.current > 3000) {
             unknownSince.current = null
-            setUnknown(false)
           }
         }
         if (running.current) setTimeout(loop, 150)
@@ -437,8 +483,26 @@ export default function AutoKiosk() {
             <input type="checkbox" checked={requireBlink} disabled={camera === 'on'} onChange={(e) => setRequireBlink(e.target.checked)} />
             Require a blink (guards against photos)
           </label>
-          {unknown && !registering && <span className="font-semibold text-[#b42a2a]">Someone was not recognised. Register them on the right.</span>}
         </div>
+        {walkOpen && !registering && camera === 'on' && (
+          <div className="card mt-3 space-y-3 border-brass p-4" role="dialog" aria-label="New face">
+            <p className="font-[family-name:var(--font-display)] text-3xl leading-tight">New face. Who are you?</p>
+            <p className="text-sm text-muted">Type your name once. The camera will remember you, give you a unique code, and mark you present. From the next class you are marked automatically.</p>
+            <div className="grid gap-2 sm:grid-cols-2">
+              <input className={input} placeholder="Full name" aria-label="Full name" value={walkName} onChange={(e) => setWalkName(e.target.value)} />
+              <input className={input} placeholder="Roll number (optional)" aria-label="Roll number" value={walkRoll} onChange={(e) => setWalkRoll(e.target.value)} />
+            </div>
+            <label className="flex items-start gap-2 text-sm">
+              <input type="checkbox" className="mt-1" checked={walkConsent} onChange={(e) => setWalkConsent(e.target.checked)} />
+              <span>I agree to have my face turned into numbers for attendance. No photo is saved.</span>
+            </label>
+            <div className="flex flex-wrap items-center gap-3">
+              <button disabled={walkName.trim().length < 2 || !walkConsent || (!active && !regCourse)} onClick={startWalkin} className="btn-primary px-4 py-2 text-sm"><Icon name="scan" size={16} />Register and mark me present</button>
+              <button onClick={() => { walkSnooze.current = Date.now() + 30000; setWalkOpen(false) }} className="text-sm font-semibold underline decoration-brass underline-offset-4">Not now</button>
+            </div>
+            {regMessage && <p role="status" className="text-sm font-medium text-[#b42a2a]">{regMessage}</p>}
+          </div>
+        )}
         {error && camera !== 'off' && <p role="alert" className="mt-2 text-sm font-medium text-[#b42a2a]">{error}</p>}
       </section>
 

@@ -33,7 +33,7 @@ const student = await cookieFor('student03@attendance.demo')
 const rnd = (seed) => { let s = seed; return () => (s = (s * 16807) % 2147483647) / 2147483647 }
 const faceVec = (seed) => { const r = rnd(seed); return Array.from({ length: 128 }, () => r() - 0.5) }
 const mine = [faceVec(101), faceVec(101), faceVec(101)]
-let createdUser
+let createdUser, walkIn
 
 try {
   assert.equal((await post('/api/faces/register', null, { studentId: s1, descriptors: mine, consent: true })).status, 403); ok('anonymous cannot register a face')
@@ -60,9 +60,26 @@ try {
   const dupCodes = (await db.query('select count(*)::int as n from (select student_code from public.profiles group by 1 having count(*) > 1) d')).rows[0].n
   assert.equal(dupCodes, 0); ok('no two people share an ID code')
   assert.equal((await post('/api/students', teacher, { fullName: 'Again', rollNo: 'TEST-777', courseId: web[0].id })).status, 409); ok('the same roll number cannot be used twice')
+  // ---- new face at the camera: name once, unique code, enrolled, present next time
+  const fresh = [faceVec(303), faceVec(303), faceVec(303)]
+  const w = (c, extra = {}) => post('/api/faces/walkin', c, { fullName: 'Walk In Tester', courseId: web[0].id, descriptors: fresh, consent: true, ...extra })
+  assert.equal((await w(null)).status, 403); ok('anonymous cannot register a new face')
+  assert.equal((await w(student)).status, 403); ok('a student cannot register a new face')
+  assert.equal((await w(teacher, { consent: false })).status, 400); ok('a new face needs consent')
+  assert.equal((await w(teacher, { fullName: 'A' })).status, 400); ok('a new face needs a name')
+  const wi = await w(teacher)
+  assert.equal(wi.status, 200, JSON.stringify(wi.body)); walkIn = wi.body.student.id
+  assert.match(wi.body.student.code, /^FA-[0-9]{5}$/); ok(`new face saved with a name and a unique code (${wi.body.student.code})`)
+  assert.equal((await db.query('select 1 from public.enrollments where student_id = $1 and course_id = $2', [walkIn, web[0].id])).rowCount, 1); ok('the new person is enrolled in the course')
+  assert.equal((await db.query('select jsonb_array_length(descriptors) as n from public.face_templates where student_id = $1', [walkIn])).rows[0].n, 3); ok('their face is stored for next time')
+  const again = await w(teacher, { fullName: 'Same Person Again' })
+  assert.equal(again.status, 409); ok(`the same face cannot become a second person (${again.body.error})`)
+  const other = await post('/api/faces/register', teacher, { studentId: s2, descriptors: fresh, consent: true })
+  assert.equal(other.status, 409); ok('and it cannot be registered to an existing student either')
   console.log('\nall api checks passed')
 } finally {
   await db.query('delete from public.face_templates where student_id = any($1)', [[s1, s2]])
+  if (walkIn) await createClient(url, process.env.SUPABASE_SERVICE_ROLE_KEY, { auth: { persistSession: false } }).auth.admin.deleteUser(walkIn)
   if (createdUser) {
     const admin = createClient(url, process.env.SUPABASE_SERVICE_ROLE_KEY, { auth: { persistSession: false } })
     await admin.auth.admin.deleteUser(createdUser)

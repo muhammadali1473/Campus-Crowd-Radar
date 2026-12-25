@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server'
 import { createAdminClient } from '@/lib/supabase/server'
-import { canManageStudent, teacherOrAdmin, validDescriptors } from '@/lib/faceApi'
-import { findDuplicate, type GalleryEntry } from '@/lib/match'
+import { allFaces, canManageStudent, teacherOrAdmin, validDescriptors } from '@/lib/faceApi'
+import { findDuplicate } from '@/lib/match'
 
 // A teacher registers a student's face at the classroom camera. The student must be on one of the teacher's courses.
 export async function POST(request: Request) {
@@ -13,21 +13,8 @@ export async function POST(request: Request) {
   if (!(await canManageStudent(v, studentId))) return NextResponse.json({ error: 'This student is not in one of your courses.' }, { status: 403 })
 
   const db = createAdminClient()
-  // is this face already registered to somebody else in the same courses?
-  const { data: mine } = await db.from('enrollments').select('course_id').eq('student_id', studentId)
-  const courseIds = (mine ?? []).map((e) => e.course_id)
-  const { data: others } = await db.from('enrollments').select('student_id, profiles(full_name, face_templates(descriptors))').in('course_id', courseIds).neq('student_id', studentId)
-  type Face = { descriptors: number[][] }
-  type Row = { student_id: string; profiles: { full_name: string; face_templates: Face | Face[] | null } | null }
-  const seen = new Set<string>()
-  const gallery: GalleryEntry[] = ((others ?? []) as unknown as Row[]).flatMap((r) => {
-    const ft = r.profiles?.face_templates
-    const d = Array.isArray(ft) ? ft[0]?.descriptors : ft?.descriptors
-    if (!d || seen.has(r.student_id)) return []
-    seen.add(r.student_id)
-    return [{ id: r.student_id, name: r.profiles?.full_name ?? 'another student', descriptors: d }]
-  })
-  const dup = findDuplicate(descriptors, gallery, studentId)
+  // one face, one person: refuse a face that is already registered to somebody else on campus
+  const dup = findDuplicate(descriptors, await allFaces(studentId), studentId)
   if (dup) return NextResponse.json({ error: `This face is already registered to ${dup.name}.` }, { status: 409 })
 
   const now = new Date().toISOString()
