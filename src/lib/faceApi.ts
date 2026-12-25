@@ -37,7 +37,7 @@ export async function allFaces(exceptId?: string): Promise<GalleryEntry[]> {
 }
 
 // Creates a student account that only exists to hold attendance (nobody knows its password) and puts them on a course.
-export async function createStudent(name: string, roll: string | null, courseId: string): Promise<{ id: string; name: string; roll: string | null; code: string | null } | { error: string; status: number }> {
+export async function createStudent(name: string, roll: string | null, courseId: string, allOfTeachersCourses = false): Promise<{ id: string; name: string; roll: string | null; code: string | null } | { error: string; status: number }> {
   const db = createAdminClient()
   if (roll) {
     const { data: taken } = await db.from('profiles').select('id').eq('roll_no', roll).maybeSingle()
@@ -51,7 +51,16 @@ export async function createStudent(name: string, roll: string | null, courseId:
   })
   if (error || !data.user) return { error: error?.message ?? 'Could not create the student', status: 500 }
   await db.from('profiles').update({ roll_no: roll, full_name: name }).eq('id', data.user.id)
-  await db.from('enrollments').insert({ course_id: courseId, student_id: data.user.id })
+  // by default one course; for a new face at the camera, every course that course's teacher teaches
+  let courseIds = [courseId]
+  if (allOfTeachersCourses) {
+    const { data: c } = await db.from('courses').select('teacher_id').eq('id', courseId).maybeSingle()
+    if (c?.teacher_id) {
+      const { data: mine } = await db.from('courses').select('id').eq('teacher_id', c.teacher_id)
+      courseIds = [...new Set([courseId, ...(mine ?? []).map((x) => x.id)])]
+    }
+  }
+  await db.from('enrollments').upsert(courseIds.map((id) => ({ course_id: id, student_id: data.user.id })), { onConflict: 'course_id,student_id', ignoreDuplicates: true })
   const { data: p } = await db.from('profiles').select('student_code').eq('id', data.user.id).maybeSingle()
   return { id: data.user.id, name, roll, code: p?.student_code ?? null }
 }

@@ -70,7 +70,9 @@ try {
   const wi = await w(teacher)
   assert.equal(wi.status, 200, JSON.stringify(wi.body)); walkIn = wi.body.student.id
   assert.match(wi.body.student.code, /^FA-[0-9]{5}$/); ok(`new face saved with a name and a unique code (${wi.body.student.code})`)
-  assert.equal((await db.query('select 1 from public.enrollments where student_id = $1 and course_id = $2', [walkIn, web[0].id])).rowCount, 1); ok('the new person is enrolled in the course')
+  const teacherCourses = (await db.query("select count(*)::int as n from public.courses where teacher_id = (select teacher_id from public.courses where id = $1)", [web[0].id])).rows[0].n
+  const joined = (await db.query('select count(*)::int as n from public.enrollments where student_id = $1', [walkIn])).rows[0].n
+  assert.equal(joined, teacherCourses); assert.ok(joined > 1); ok(`the new person joined all ${joined} of that teacher's courses`)
   assert.equal((await db.query('select jsonb_array_length(descriptors) as n from public.face_templates where student_id = $1', [walkIn])).rows[0].n, 3); ok('their face is stored for next time')
   const again = await w(teacher, { fullName: 'Same Person Again' })
   assert.equal(again.status, 409); ok(`the same face cannot become a second person (${again.body.error})`)

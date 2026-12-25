@@ -12,7 +12,7 @@ My project does it by face. A student registers once. After that, attendance is 
 ## Simplest flow: a new face introduces itself
 1. A person who has never been seen stands in front of the camera. After a moment the screen says **New face. Who are you?**
 2. They type their name (roll number optional), tick the consent box and press **Register and mark me present**. The camera takes three quick scans.
-3. They get a unique ID code (for example FA-00019), are enrolled in the class, and are marked present at once.
+3. They get a unique ID code (for example FA-00019), are enrolled in all of that teacher's classes, and are marked present at once.
 4. The next time, the camera recognises them by itself and marks them present. No typing.
 5. When the class closes, everyone enrolled who was not scanned is marked absent. Tomorrow the same happens again.
 

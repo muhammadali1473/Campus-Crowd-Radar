@@ -4,7 +4,7 @@ import { allFaces, canManageCourse, createStudent, teacherOrAdmin, validDescript
 import { findDuplicate } from '@/lib/match'
 
 // A new face at the classroom camera: save the person with their name, give them a unique code, enrol them in
-// the course and store their face, all in one step. Next time the camera recognises them by themselves.
+// all of that teacher's courses and store their face, all in one step. Next time the camera recognises them by themselves.
 export async function POST(request: Request) {
   const v = await teacherOrAdmin()
   if (v instanceof NextResponse) return v
@@ -20,7 +20,7 @@ export async function POST(request: Request) {
   const dup = findDuplicate(descriptors, await allFaces())
   if (dup) return NextResponse.json({ error: `This face is already registered as ${dup.name}. Ask the admin to add them to this course.` }, { status: 409 })
 
-  const s = await createStudent(name, roll, courseId)
+  const s = await createStudent(name, roll, courseId, true)
   if ('error' in s) return NextResponse.json({ error: s.error }, { status: s.status })
   const now = new Date().toISOString()
   const { error } = await createAdminClient().from('face_templates').upsert({ student_id: s.id, descriptors, consent_at: now, updated_at: now })
