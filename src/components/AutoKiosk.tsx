@@ -14,6 +14,12 @@ type OpenSession = { id: string; course_id: string; starts_at: string; ends_at: 
 type Course = { id: string; name: string }
 type Banner = { title: string; sub: string; color: string }
 
+// "Courses: IS · WD" for a person, or '' when we do not know any
+function coursesText(map: Record<string, string[]>, id: string): string {
+  const list = [...(map[id] ?? [])].sort()
+  return list.length ? `Courses: ${list.join(' · ')}` : ''
+}
+
 const SAMPLES = 3
 const PROMPTS = ['Look straight at the camera', 'Turn your head a little to the left', 'Turn your head a little to the right']
 
@@ -63,6 +69,12 @@ export default function AutoKiosk() {
   const recordsRef = useRef(records)
   const regRef = useRef<{ student: string; samples: number[][]; last: number; walkin?: { name: string; roll: string } } | null>(null)
   const walkSnooze = useRef(0)
+  const courseMap = useRef<Record<string, string[]>>({})
+  const [courseState, setCourseState] = useState<Record<string, string[]>>({})
+  const notInSince = useRef<{ id: string; at: number } | null>(null)
+  const notInSeen = useRef(0)
+  const [notIn, setNotIn] = useState<{ id: string; name: string } | null>(null)
+  const [notInMsg, setNotInMsg] = useState<string | null>(null)
   const active = sessions.find((s) => s.id === activeId) ?? null
 
   useEffect(() => {
@@ -96,7 +108,17 @@ export default function AutoKiosk() {
     const g = await supabase.rpc('my_face_gallery')
     if (g.error) return
     gallery.current = (g.data ?? []).map((x: { student_id: string; full_name: string; descriptors: number[][] }) => ({ id: x.student_id, name: x.full_name, descriptors: x.descriptors }))
+    // which courses each person is registered in (row-level security limits this to this teacher's courses)
+    const e = await supabase.from('enrollments').select('student_id, courses(code)').limit(2000)
+    const map: Record<string, string[]> = {}
+    for (const row of (e.data ?? []) as unknown as { student_id: string; courses: { code: string } | null }[]) {
+      if (row.courses?.code) (map[row.student_id] ??= []).push(row.courses.code)
+    }
+    courseMap.current = map
+    setCourseState(map)
   }, [supabase])
+
+
 
   useEffect(() => {
     const first = setTimeout(sync, 0)
@@ -116,7 +138,7 @@ export default function AutoKiosk() {
         setRegCourse((c) => c || data[0].id)
       })
     void load()
-    void loadGallery()
+    const firstGallery = setTimeout(() => void loadGallery(), 0)
     // straight after signing in the first requests can run before the session is ready: ask again once it is
     const { data: sub } = supabase.auth.onAuthStateChange((_event, session) => {
       if (!session) return
@@ -124,7 +146,10 @@ export default function AutoKiosk() {
       void sync()
       void loadGallery()
     })
-    return () => sub.subscription.unsubscribe()
+    return () => {
+      clearTimeout(firstGallery)
+      sub.subscription.unsubscribe()
+    }
   }, [supabase, sync, loadGallery])
 
   // load roster, records and face gallery for the running class
@@ -215,7 +240,7 @@ export default function AutoKiosk() {
     if (data === 'present' || data === 'late') {
       setRec(id, { status: data, marked_at: new Date().toISOString(), method: 'face' })
       const st = rosterRef.current.find((x) => x.id === id)
-      flash({ title: `Welcome, ${name}`, sub: [st?.roll, st?.code, data === 'late' ? 'Marked late' : 'Marked present'].filter(Boolean).join(' · '), color: STATUS_COLOR[data as Status] })
+      flash({ title: `Welcome, ${name}`, sub: [st?.roll, st?.code, data === 'late' ? 'Marked late' : 'Marked present', coursesText(courseMap.current, id)].filter(Boolean).join(' · '), color: STATUS_COLOR[data as Status] })
       if (data === 'late') beep.late()
       else beep.ok()
     }
@@ -267,7 +292,7 @@ export default function AutoKiosk() {
       const m = await supabase.rpc('mark_attendance', { p_session: active.id, p_student: st.id, p_method: 'face', p_confidence: 0 })
       if (m.data === 'present' || m.data === 'late') setRec(st.id, { status: m.data as Status, marked_at: new Date().toISOString(), method: 'face' })
     }
-    flash({ title: `Welcome, ${st.name}`, sub: [st.roll, st.code, active ? 'Registered and marked present' : 'Registered'].filter(Boolean).join(' · '), color: STATUS_COLOR.present })
+    flash({ title: `Welcome, ${st.name}`, sub: [st.roll, st.code, active ? 'Registered and marked present' : 'Registered', coursesText(courseMap.current, st.id)].filter(Boolean).join(' · '), color: STATUS_COLOR.present })
     beep.ok()
     await loadRegStudents(regCourse)
   }
@@ -344,6 +369,7 @@ export default function AutoKiosk() {
           }
         } else {
           let sawUnknown = false
+          let notInCandidate: { id: string; name: string } | null = null
           for (const face of faces) {
             const m = bestMatch(face.descriptor, gallery.current)
             let color = '#b42a2a'
@@ -359,6 +385,7 @@ export default function AutoKiosk() {
               } else if (!st) {
                 color = '#c4a068'
                 label = `${m.name}: not in this class`
+                notInCandidate = { id: m.id, name: m.name }
               } else if (done && done.status !== 'absent') {
                 color = '#0f8a63'
                 label = `${who} ✓`
@@ -384,6 +411,14 @@ export default function AutoKiosk() {
               ctx.fillStyle = '#fff'
               ctx.fillText(label, b.x + 6, Math.max(22, b.y - 8))
             }
+          }
+          if (notInCandidate) {
+            notInSeen.current = now
+            if (notInSince.current?.id !== notInCandidate.id) notInSince.current = { id: notInCandidate.id, at: now }
+            else if (now - notInSince.current.at > 1500) setNotIn((cur) => (cur?.id === notInCandidate!.id ? cur : notInCandidate))
+          } else if (now - notInSeen.current > 3000) {
+            notInSince.current = null
+            setNotIn(null)
           }
           if (sawUnknown) {
             lastUnknownSeen.current = now
@@ -428,6 +463,26 @@ export default function AutoKiosk() {
     await sync()
   }
 
+  // a person the camera knows, standing in a class they are not registered for: register them once for it
+  async function enrolHere(personId: string) {
+    if (!active) return
+    setNotInMsg(null)
+    const res = await fetch('/api/enrollments', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ studentId: personId, courseId: active.course_id }) })
+    const body = await res.json().catch(() => ({}))
+    if (!res.ok && res.status !== 409) {
+      setNotInMsg(body.error ?? 'Could not add them.')
+      beep.fail()
+      return
+    }
+    const { data: p } = await supabase.from('profiles').select('id,full_name,roll_no,student_code').eq('id', personId).maybeSingle()
+    if (p) setRoster((x) => (x.some((y) => y.id === p.id) ? x : [...x, { id: p.id, name: p.full_name, roll: p.roll_no, code: p.student_code }]))
+    await loadGallery()
+    setNotIn(null)
+    notInSince.current = null
+    flash({ title: res.ok ? 'Added to this course' : 'Already registered', sub: `${p?.full_name ?? 'Student'} · ${active.name}`, color: STATUS_COLOR.present })
+    beep.ok()
+  }
+
   async function markByCode() {
     const v = codeInput.trim().toLowerCase()
     if (!v || !activeId) return
@@ -440,7 +495,7 @@ export default function AutoKiosk() {
     const { error: err } = await supabase.rpc('mark_attendance', { p_session: activeId, p_student: st.id, p_method: 'manual', p_status: 'present', p_note: 'Marked by code' })
     if (err) return setError(err.message)
     setRec(st.id, { status: 'present', marked_at: new Date().toISOString(), method: 'manual' })
-    flash({ title: `Welcome, ${st.name}`, sub: [st.roll, st.code, 'Marked present by code'].filter(Boolean).join(' · '), color: STATUS_COLOR.present })
+    flash({ title: `Welcome, ${st.name}`, sub: [st.roll, st.code, 'Marked present by code', coursesText(courseMap.current, st.id)].filter(Boolean).join(' · '), color: STATUS_COLOR.present })
     beep.ok()
     setCodeInput('')
   }
@@ -508,6 +563,17 @@ export default function AutoKiosk() {
             Require a blink (guards against photos)
           </label>
         </div>
+        {notIn && active && !registering && camera === 'on' && (
+          <div className="card mt-3 space-y-2 border-brass p-4" role="dialog" aria-label="Not on this course">
+            <p className="font-[family-name:var(--font-display)] text-3xl leading-tight">{notIn.name} is not in {active.name}</p>
+            <p className="text-sm text-muted">{coursesText(courseState, notIn.id) || 'Registered in other courses'}. Register them for this course too? Each course can hold a person only once.</p>
+            <div className="flex flex-wrap items-center gap-3">
+              <button onClick={() => void enrolHere(notIn.id)} className="btn-primary px-4 py-2 text-sm"><Icon name="plus" size={15} />Add to {active.name}</button>
+              <button onClick={() => { notInSince.current = null; notInSeen.current = Date.now() + 20000; setNotIn(null) }} className="text-sm font-semibold underline decoration-brass underline-offset-4">Not now</button>
+            </div>
+            {notInMsg && <p role="status" className="text-sm font-medium text-[#b42a2a]">{notInMsg}</p>}
+          </div>
+        )}
         {walkOpen && !registering && camera === 'on' && (
           <div className="card mt-3 space-y-3 border-brass p-4" role="dialog" aria-label="New face">
             <p className="font-[family-name:var(--font-display)] text-3xl leading-tight">New face. Who are you?</p>
