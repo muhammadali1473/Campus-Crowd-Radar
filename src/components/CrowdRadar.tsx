@@ -265,10 +265,10 @@ export default function CrowdRadar({ spots, initialCounts, initialNet, userId, i
                   <span className={`font-bold ${wait === 0 ? 'text-2xl sm:text-4xl' : 'text-3xl sm:text-4xl'}`}>{wait === 0 ? t('noWait') : wait}</span>
                   <span className="block text-sm font-medium text-muted">{wait === 0 ? t('rightNow') : t('minWait')}</span>
                 </p>
-                <div className="h-1 overflow-hidden rounded-full bg-rule" role="progressbar" aria-label={`${nameOf(s)}`} aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100}>
+                <div className="col-span-2 h-1 overflow-hidden rounded-full bg-rule" role="progressbar" aria-label={`${nameOf(s)}`} aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100}>
                   <div className="h-full rounded-full transition-all duration-700" style={{ width: `${pct}%`, background: color }} />
                 </div>
-                <div className="flex flex-wrap items-center justify-end gap-x-3 gap-y-1">
+                <div className="col-span-2 flex flex-wrap items-center justify-end gap-x-3 gap-y-1">
                   {bestTimes[s.id] != null && <span className="text-sm text-muted">{t('bestTime', { t: formatHour(bestTimes[s.id]!) })}</span>}
                   {userId ? (
                     here ? (
