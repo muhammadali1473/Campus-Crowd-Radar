@@ -102,11 +102,21 @@ export default function AutoKiosk() {
 
   // courses I can register students in
   useEffect(() => {
-    supabase.from('courses').select('id,name').order('name').then(({ data }) => {
-      setCourses(data ?? [])
-      setRegCourse((c) => c || data?.[0]?.id || '')
+    const load = () =>
+      supabase.from('courses').select('id,name').order('name').then(({ data }) => {
+        if (!data?.length) return
+        setCourses(data)
+        setRegCourse((c) => c || data[0].id)
+      })
+    void load()
+    // straight after signing in the first requests can run before the session is ready: ask again once it is
+    const { data: sub } = supabase.auth.onAuthStateChange((_event, session) => {
+      if (!session) return
+      void load()
+      void sync()
     })
-  }, [supabase])
+    return () => sub.subscription.unsubscribe()
+  }, [supabase, sync])
 
   // load roster, records and face gallery for the running class
   useEffect(() => {
