@@ -20,3 +20,39 @@ export function shortDate(iso: string): string {
 export function clock(iso: string): string {
   return new Intl.DateTimeFormat('en-US', { hour: 'numeric', minute: '2-digit', timeZone: 'Asia/Karachi' }).format(new Date(iso))
 }
+
+// ---- calendar days in campus time (Pakistan has no daylight saving, so +05:00 is constant)
+const TZ = 'Asia/Karachi'
+
+export function dayKey(d: string | Date): string {
+  return new Intl.DateTimeFormat('en-CA', { timeZone: TZ, year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date(d))
+}
+
+export function todayKey(): string {
+  return dayKey(new Date())
+}
+
+export function isDayKey(s: unknown): s is string {
+  return typeof s === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(s) && !Number.isNaN(new Date(`${s}T00:00:00+05:00`).getTime())
+}
+
+// Start and end (ISO, UTC) of one campus day.
+export function dayRange(key: string): { from: string; to: string } {
+  const start = new Date(`${key}T00:00:00+05:00`)
+  return { from: start.toISOString(), to: new Date(start.getTime() + 86400000).toISOString() }
+}
+
+export function shiftDay(key: string, days: number): string {
+  const d = new Date(`${key}T12:00:00+05:00`)
+  d.setUTCDate(d.getUTCDate() + days)
+  return dayKey(d)
+}
+
+export function longDate(key: string): string {
+  return new Intl.DateTimeFormat('en-GB', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', timeZone: TZ }).format(new Date(`${key}T12:00:00+05:00`))
+}
+
+// Exact scan time with seconds, e.g. 9:02:41 AM
+export function clockSec(iso: string): string {
+  return new Intl.DateTimeFormat('en-US', { hour: 'numeric', minute: '2-digit', second: '2-digit', timeZone: TZ }).format(new Date(iso))
+}

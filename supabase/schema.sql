@@ -298,6 +298,20 @@ end $$;
 revoke execute on function public.my_face_gallery() from public, anon;
 grant execute on function public.my_face_gallery() to authenticated;
 
+-- Which of the caller's students have a registered face (ids only, never the face data).
+create or replace function public.my_face_ids() returns setof uuid
+language plpgsql stable security definer set search_path = public as $$
+begin
+  if auth.uid() is null then raise exception 'not allowed'; end if;
+  return query
+    select f.student_id from public.face_templates f
+    where public.is_admin() or exists (
+      select 1 from public.enrollments e join public.courses c on c.id = e.course_id
+      where e.student_id = f.student_id and c.teacher_id = auth.uid());
+end $$;
+revoke execute on function public.my_face_ids() from public, anon;
+grant execute on function public.my_face_ids() to authenticated;
+
 -- Called by the classroom screen every minute. Closes finished classes (absent for the rest) and opens
 -- the class whose timetable slot is running now (from 10 minutes before the start). Only for courses the caller teaches.
 create or replace function public.sync_sessions() returns int

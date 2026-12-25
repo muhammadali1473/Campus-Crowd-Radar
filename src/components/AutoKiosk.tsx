@@ -298,7 +298,7 @@ export default function AutoKiosk() {
   }
 
   function startWalkin() {
-    if (walkName.trim().length < 2 || !walkConsent) return
+    if (walkName.trim().length < 2 || !/^[A-Za-z0-9-]{3,30}$/.test(walkRoll.trim()) || !walkConsent) return
     setRegMessage(null)
     regRef.current = { student: '', samples: [], last: 0, walkin: { name: walkName.trim(), roll: walkRoll.trim() } }
     setRegStatus({ step: 0, hint: '' })
@@ -580,14 +580,14 @@ export default function AutoKiosk() {
             <p className="text-sm text-muted">Type your name once. The camera will remember you, give you a unique code, add you to all of this teacher&apos;s classes, and mark you present. From the next class you are marked automatically.</p>
             <div className="grid gap-2 sm:grid-cols-2">
               <input className={input} placeholder="Full name" aria-label="Full name" value={walkName} onChange={(e) => setWalkName(e.target.value)} />
-              <input className={input} placeholder="Roll number (optional)" aria-label="Roll number" value={walkRoll} onChange={(e) => setWalkRoll(e.target.value)} />
+              <input className={input} placeholder="Roll number, e.g. 24MDB-CS612" aria-label="Roll number" value={walkRoll} onChange={(e) => setWalkRoll(e.target.value)} />
             </div>
             <label className="flex items-start gap-2 text-sm">
               <input type="checkbox" className="mt-1" checked={walkConsent} onChange={(e) => setWalkConsent(e.target.checked)} />
               <span>I agree to have my face turned into numbers for attendance. No photo is saved.</span>
             </label>
             <div className="flex flex-wrap items-center gap-3">
-              <button disabled={walkName.trim().length < 2 || !walkConsent || (!active && !regCourse)} onClick={startWalkin} className="btn-primary px-4 py-2 text-sm"><Icon name="scan" size={16} />Register and mark me present</button>
+              <button disabled={walkName.trim().length < 2 || !/^[A-Za-z0-9-]{3,30}$/.test(walkRoll.trim()) || !walkConsent || (!active && !regCourse)} onClick={startWalkin} className="btn-primary px-4 py-2 text-sm"><Icon name="scan" size={16} />Register and mark me present</button>
               <button onClick={() => { walkSnooze.current = Date.now() + 30000; setWalkOpen(false) }} className="text-sm font-semibold underline decoration-brass underline-offset-4">Not now</button>
             </div>
             {regMessage && <p role="status" className="text-sm font-medium text-[#b42a2a]">{regMessage}</p>}

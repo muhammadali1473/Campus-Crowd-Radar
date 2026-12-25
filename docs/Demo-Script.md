@@ -26,6 +26,12 @@ My project does it by face. A student introduces themselves to the teacher's cam
 4. **Absent is automatic (15 s):** at the class end time, or after you close it, everyone not scanned is marked **Absent**. (Use *Close class* if you do not want to wait.)
 5. **Report (30 s):** open **Attendance report**: students by date, percentages, a red warning under 75%, and a CSV download. 
 
+## Teacher dashboard (show this to match the brief)
+- **Daily attendance** (`/teacher/dashboard`): pick any date, see Present, Late, Absent and Waiting totals, every student's roll number, code, course and the **exact face-scan time** (with seconds). Filter by course or status, search by name, roll number or code, and **download that day as CSV**.
+- **All students** (`/teacher/students`): every registered student with roll number, code, courses, whether their face is registered and their attendance percentage. Search box included.
+- **Student history** (click any name): full attendance by course and by date with scan times, and a CSV of that student.
+- The roll number is required when a new face registers.
+
 ## Say last (20 seconds)
 "No roll call, no proxy attendance. Register once, then it runs by itself.
 Face data is stored as numbers, not photos, with a consent box, and it can be deleted."

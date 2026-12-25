@@ -10,9 +10,9 @@ export async function POST(request: Request) {
   if (v instanceof NextResponse) return v
   const { fullName, rollNo, courseId, descriptors, consent } = await request.json().catch(() => ({}))
   const name = typeof fullName === 'string' ? fullName.trim().replace(/\s+/g, ' ').slice(0, 80) : ''
-  const roll = typeof rollNo === 'string' && rollNo.trim() ? rollNo.trim().toUpperCase().slice(0, 30) : null
+  const roll = typeof rollNo === 'string' ? rollNo.trim().toUpperCase().slice(0, 30) : ''
   if (name.length < 2 || typeof courseId !== 'string' || !validDescriptors(descriptors)) return NextResponse.json({ error: 'Please type your full name.' }, { status: 400 })
-  if (roll && !/^[A-Z0-9-]{3,30}$/.test(roll)) return NextResponse.json({ error: 'The roll number should look like 24MDB-CS612.' }, { status: 400 })
+  if (!/^[A-Z0-9-]{3,30}$/.test(roll)) return NextResponse.json({ error: 'Please type your roll number, for example 24MDB-CS612.' }, { status: 400 })
   if (consent !== true) return NextResponse.json({ error: 'Please agree to the face registration first.' }, { status: 400 })
   if (!(await canManageCourse(v, courseId))) return NextResponse.json({ error: 'You do not teach this course.' }, { status: 403 })
 

@@ -66,7 +66,7 @@ async function Report({ params }: { params: Promise<{ id: string }> }): Promise<
             {rows.map(({ s, marks, t }) => (
               <tr key={s.id} className="border-b border-rule last:border-0">
                 <th scope="row" className="sticky left-0 whitespace-nowrap bg-white px-3 py-2 text-left font-semibold">
-                  {s.full_name}
+                  <Link href={`/teacher/student/${s.id}`} className="hover:text-brass hover:underline">{s.full_name}</Link>
                   <span className="block text-xs font-normal text-muted">{[s.roll_no, s.student_code].filter(Boolean).join(' · ')}</span>
                 </th>
                 <td className="px-3 py-2 font-bold tabular-nums" style={{ color: t.pct !== null && t.pct < MIN_PERCENT ? '#b42a2a' : undefined }}>{t.pct === null ? '–' : `${t.pct}%`}</td>

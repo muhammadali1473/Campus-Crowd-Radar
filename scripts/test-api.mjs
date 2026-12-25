@@ -62,11 +62,12 @@ try {
   assert.equal((await post('/api/students', teacher, { fullName: 'Again', rollNo: 'TEST-777', courseId: web[0].id })).status, 409); ok('the same roll number cannot be used twice')
   // ---- new face at the camera: name once, unique code, enrolled, present next time
   const fresh = [faceVec(303), faceVec(303), faceVec(303)]
-  const w = (c, extra = {}) => post('/api/faces/walkin', c, { fullName: 'Walk In Tester', courseId: web[0].id, descriptors: fresh, consent: true, ...extra })
+  const w = (c, extra = {}) => post('/api/faces/walkin', c, { fullName: 'Walk In Tester', rollNo: 'TEST-WALK1', courseId: web[0].id, descriptors: fresh, consent: true, ...extra })
   assert.equal((await w(null)).status, 403); ok('anonymous cannot register a new face')
   assert.equal((await w(student)).status, 403); ok('a student cannot register a new face')
   assert.equal((await w(teacher, { consent: false })).status, 400); ok('a new face needs consent')
   assert.equal((await w(teacher, { fullName: 'A' })).status, 400); ok('a new face needs a name')
+  assert.equal((await w(teacher, { rollNo: '' })).status, 400); ok('a new face needs a roll number')
   const wi = await w(teacher)
   assert.equal(wi.status, 200, JSON.stringify(wi.body)); walkIn = wi.body.student.id
   assert.match(wi.body.student.code, /^FA-[0-9]{5}$/); ok(`new face saved with a name and a unique code (${wi.body.student.code})`)
@@ -92,6 +93,24 @@ try {
   assert.equal((await db.query('select count(*)::int as n from public.enrollments where student_id = $1 and course_id = $2', [s1, pc[0].id])).rows[0].n, 1); ok('the database holds exactly one registration')
   await assert.rejects(db.query('insert into public.enrollments(course_id, student_id) values ($1, $2)', [pc[0].id, s1]), /duplicate key|unique/i); ok('the database itself rejects a duplicate registration')
   await db.query('insert into public.enrollments(course_id, student_id) values ($1, $2) on conflict do nothing', [pc[0].id, s1])
+  // ---- teacher dashboard exports: one day, one student
+  const get = (path, c) => fetch(base + path, { headers: { cookie: c ?? '' } }).then(async (r) => ({ status: r.status, text: await r.text(), type: r.headers.get('content-type') ?? '' }))
+  const pk = (d) => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Karachi' }).format(d)
+  const { rows: sample } = await db.query("select s.starts_at, s.course_id, a.student_id from public.class_sessions s join public.attendance a on a.session_id = s.id where s.slot_id is null and s.status = 'closed' order by s.starts_at desc limit 1")
+  const day = pk(sample[0].starts_at)
+  assert.equal((await get('/api/export?date=' + day, null)).status, 403); ok('anonymous cannot download attendance')
+  assert.equal((await get('/api/export?date=' + day, student)).status, 403); ok('a student cannot download attendance')
+  assert.equal((await get('/api/export?date=not-a-date', teacher)).status, 400); ok('a bad date is refused')
+  const oneDay = await get('/api/export?date=' + day, teacher)
+  assert.equal(oneDay.status, 200); assert.match(oneDay.type, /text\/csv/)
+  const lines = oneDay.text.split('\n')
+  assert.equal(lines[0], '"Student Name","Roll Number","Registration Code","Course","Date","Attendance Status","Face Scanning Time","How Marked"'); ok('the CSV has the columns from the brief')
+  assert.ok(lines.length > 1 && lines.slice(1).every((l) => l.includes(`"${day}"`))); ok(`a one-day CSV holds only that day (${lines.length - 1} rows for ${day})`)
+  const oneStudent = await get('/api/export?student=' + sample[0].student_id, teacher)
+  const names = new Set(oneStudent.text.split('\n').slice(1).map((l) => l.split('","')[0]))
+  assert.equal(names.size, 1); ok('a per-student CSV holds only that student')
+  const tomorrow = pk(new Date(Date.now() + 10 * 86400000))
+  assert.equal((await get('/api/export?date=' + tomorrow, teacher)).text.split('\n').length, 1); ok('a day with no classes gives just the header')
   console.log('\nall api checks passed')
 } finally {
   await db.query('delete from public.face_templates where student_id = any($1)', [[s1, s2]])
