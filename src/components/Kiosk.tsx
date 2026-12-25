@@ -1,0 +1,250 @@
+'use client'
+
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useRouter } from 'next/navigation'
+import { createClient } from '@/lib/supabase/client'
+import { detectFaces, loadFaceApi, openCamera } from '@/lib/face'
+import { bestMatch, eyeAspectRatio, Verifier, type GalleryEntry } from '@/lib/match'
+import { clock, STATUS_COLOR, type Status } from '@/lib/stats'
+
+export type KioskStudent = { id: string; name: string; roll: string | null }
+type Rec = { status: Status; marked_at: string; method: string }
+
+type Props = {
+  sessionId: string
+  courseId: string
+  courseName: string
+  startsAt: string
+  closed: boolean
+  students: KioskStudent[]
+  initial: Record<string, Rec>
+}
+
+export default function Kiosk({ sessionId, courseId, courseName, startsAt, closed: initiallyClosed, students, initial }: Props) {
+  const router = useRouter()
+  const supabase = useMemo(() => createClient(), [])
+  const video = useRef<HTMLVideoElement>(null)
+  const overlay = useRef<HTMLCanvasElement>(null)
+  const stream = useRef<MediaStream | null>(null)
+  const running = useRef(false)
+  const gallery = useRef<GalleryEntry[]>([])
+  const verifier = useRef(new Verifier(true))
+  const pending = useRef(new Set<string>())
+  const recordsRef = useRef<Record<string, Rec>>(initial)
+  const [records, setRecords] = useState<Record<string, Rec>>(initial)
+  const [closed, setClosed] = useState(initiallyClosed)
+  const [camera, setCamera] = useState<'off' | 'loading' | 'on'>('off')
+  const [ratio, setRatio] = useState(4 / 3)
+  const [enrolled, setEnrolled] = useState<number | null>(null)
+  const [requireBlink, setRequireBlink] = useState(true)
+  const [banner, setBanner] = useState<{ text: string; color: string } | null>(null)
+  const [error, setError] = useState<string | null>(null)
+  const [live, setLive] = useState(false)
+  const bannerTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
+
+  const setRec = useCallback((id: string, rec: Rec) => {
+    recordsRef.current = { ...recordsRef.current, [id]: rec }
+    setRecords(recordsRef.current)
+  }, [])
+
+  const flash = useCallback((text: string, color: string) => {
+    setBanner({ text, color })
+    if (bannerTimer.current) clearTimeout(bannerTimer.current)
+    bannerTimer.current = setTimeout(() => setBanner(null), 3500)
+  }, [])
+
+  // live roster: any device marking this class shows up here
+  useEffect(() => {
+    const channel = supabase
+      .channel(`attendance-${sessionId}`)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'attendance', filter: `session_id=eq.${sessionId}` }, (p) => {
+        const row = p.new as { student_id?: string; status?: Status; marked_at?: string; method?: string }
+        if (row.student_id && row.status) setRec(row.student_id, { status: row.status, marked_at: row.marked_at ?? new Date().toISOString(), method: row.method ?? 'face' })
+      })
+      .subscribe((s) => setLive(s === 'SUBSCRIBED'))
+    return () => {
+      supabase.removeChannel(channel)
+    }
+  }, [supabase, sessionId, setRec])
+
+  const stopCamera = useCallback(() => {
+    running.current = false
+    stream.current?.getTracks().forEach((t) => t.stop())
+    stream.current = null
+    setCamera('off')
+  }, [])
+  useEffect(() => stopCamera, [stopCamera])
+
+  async function mark(id: string, name: string, distance: number) {
+    if (pending.current.has(id)) return
+    pending.current.add(id)
+    const { data, error: err } = await supabase.rpc('mark_attendance', { p_session: sessionId, p_student: id, p_method: 'face', p_confidence: Number(distance.toFixed(3)) })
+    if (err) setError(err.message)
+    else if (data === 'present' || data === 'late') {
+      setRec(id, { status: data, marked_at: new Date().toISOString(), method: 'face' })
+      flash(`${name}: ${data === 'late' ? 'Late' : 'Present'}`, STATUS_COLOR[data as Status])
+    }
+    verifier.current.forget(id)
+    pending.current.delete(id)
+  }
+
+  async function startCamera() {
+    setError(null)
+    setCamera('loading')
+    try {
+      const [f, g] = await Promise.all([loadFaceApi(), supabase.rpc('course_face_gallery', { p_course: courseId })])
+      if (g.error) throw g.error
+      gallery.current = (g.data ?? []).map((r: { student_id: string; full_name: string; descriptors: number[][] }) => ({ id: r.student_id, name: r.full_name, descriptors: r.descriptors }))
+      setEnrolled(gallery.current.length)
+      const v = video.current!
+      stream.current = await openCamera(v)
+      setRatio(v.videoWidth / v.videoHeight)
+      verifier.current = new Verifier(requireBlink)
+      running.current = true
+      setCamera('on')
+
+      const loop = async () => {
+        if (!running.current) return
+        const faces = await detectFaces(f, v)
+        const c = overlay.current
+        const ctx = c?.getContext('2d')
+        if (c && ctx) {
+          c.width = v.videoWidth
+          c.height = v.videoHeight
+          ctx.clearRect(0, 0, c.width, c.height)
+          ctx.lineWidth = 4
+          ctx.font = '600 22px sans-serif'
+        }
+        const now = Date.now()
+        for (const face of faces) {
+          const m = bestMatch(face.descriptor, gallery.current)
+          let color = '#c8301f'
+          let label = 'Not recognised'
+          if (m) {
+            const done = recordsRef.current[m.id]
+            if (done && done.status !== 'absent') {
+              color = '#1f8a70'
+              label = `${m.name} ✓`
+            } else {
+              const ear = (eyeAspectRatio(face.landmarks.getLeftEye()) + eyeAspectRatio(face.landmarks.getRightEye())) / 2
+              const r = verifier.current.update(m.id, ear, now)
+              color = '#d99a00'
+              label = r.hits < 3 ? m.name : r.ok ? m.name : `${m.name}: blink`
+              if (r.ok) void mark(m.id, m.name, m.distance)
+            }
+          }
+          if (ctx) {
+            const b = face.detection.box
+            ctx.strokeStyle = color
+            ctx.strokeRect(b.x, b.y, b.width, b.height)
+            const w = ctx.measureText(label).width + 12
+            ctx.fillStyle = color
+            ctx.fillRect(b.x, Math.max(0, b.y - 30), w, 30)
+            ctx.fillStyle = '#fff'
+            ctx.fillText(label, b.x + 6, Math.max(22, b.y - 8))
+          }
+        }
+        if (running.current) setTimeout(loop, 150)
+      }
+      loop()
+    } catch (e) {
+      stopCamera()
+      setError(e instanceof Error && e.name === 'NotAllowedError' ? 'Camera access was blocked. Allow the camera in your browser.' : e instanceof Error ? e.message : 'Could not start the camera.')
+    }
+  }
+
+  async function manual(id: string, status: Status) {
+    const { error: err } = await supabase.rpc('mark_attendance', { p_session: sessionId, p_student: id, p_method: 'manual', p_status: status, p_note: 'Marked by teacher' })
+    if (err) setError(err.message)
+    else setRec(id, { status, marked_at: new Date().toISOString(), method: 'manual' })
+  }
+
+  async function closeClass() {
+    if (!window.confirm('Close this class? Everyone who was not scanned will be marked absent.')) return
+    stopCamera()
+    const { error: err } = await supabase.rpc('close_session', { p_session: sessionId })
+    if (err) {
+      setError(err.message)
+      return
+    }
+    const { data } = await supabase.from('attendance').select('student_id,status,marked_at,method').eq('session_id', sessionId)
+    recordsRef.current = Object.fromEntries((data ?? []).map((r) => [r.student_id, { status: r.status as Status, marked_at: r.marked_at, method: r.method }]))
+    setRecords(recordsRef.current)
+    setClosed(true)
+    router.refresh()
+  }
+
+  const counts = useMemo(() => {
+    const v = Object.values(records)
+    return { present: v.filter((r) => r.status === 'present').length, late: v.filter((r) => r.status === 'late').length, absent: v.filter((r) => r.status === 'absent').length }
+  }, [records])
+  const waiting = students.length - counts.present - counts.late - counts.absent
+
+  return (
+    <div className="grid gap-6 lg:grid-cols-[1.4fr_1fr]">
+      <section aria-label="Camera">
+        <div className="relative overflow-hidden rounded-md border border-rule bg-ink" style={{ aspectRatio: String(ratio) }}>
+          <video ref={video} playsInline muted className="absolute inset-0 h-full w-full object-fill" />
+          <canvas ref={overlay} className="absolute inset-0 h-full w-full" />
+          {camera === 'off' && <p className="absolute inset-0 flex items-center justify-center px-6 text-center text-white/80">{closed ? 'This class is closed.' : 'Start the camera, then ask students to step in front of it one by one.'}</p>}
+          {camera === 'loading' && <p className="absolute inset-0 flex items-center justify-center bg-black/50 text-white">Loading face recognition…</p>}
+          {banner && (
+            <p role="status" className="absolute inset-x-0 top-0 px-4 py-3 text-center text-xl font-bold text-white" style={{ background: banner.color }}>{banner.text}</p>
+          )}
+        </div>
+        <div className="mt-3 flex flex-wrap items-center gap-3">
+          {!closed && camera !== 'on' && <button disabled={camera === 'loading'} onClick={startCamera} className="rounded-md bg-ink px-4 py-2 font-semibold text-white hover:bg-[#24366a] disabled:opacity-50">Start camera</button>}
+          {camera === 'on' && <button onClick={stopCamera} className="rounded-md border border-ink px-4 py-2 font-semibold hover:bg-ink hover:text-white">Stop camera</button>}
+          {!closed && <button onClick={closeClass} className="rounded-md border border-[#c8301f] px-4 py-2 font-semibold text-[#c8301f] hover:bg-[#c8301f] hover:text-white">Close class</button>}
+          {!closed && (
+            <label className="flex items-center gap-2 text-sm">
+              <input type="checkbox" checked={requireBlink} disabled={camera === 'on'} onChange={(e) => { setRequireBlink(e.target.checked); verifier.current.setRequireBlink(e.target.checked) }} />
+              Ask students to blink (stops photos)
+            </label>
+          )}
+        </div>
+        {enrolled !== null && enrolled < students.length && (
+          <p className="mt-2 text-sm text-muted">{enrolled} of {students.length} students have enrolled their face. The others can be marked by hand.</p>
+        )}
+        {error && <p role="alert" className="mt-2 text-sm font-medium text-[#c8301f]">{error}</p>}
+      </section>
+
+      <section aria-label="Roster">
+        <h2 className="font-[family-name:var(--font-display)] text-3xl font-semibold leading-tight">{courseName}</h2>
+        <p className="text-sm text-muted">Started {clock(startsAt)} · {closed ? 'closed' : live ? 'live' : 'connecting'}</p>
+        <p className="mt-2 flex flex-wrap gap-x-4 text-sm font-semibold">
+          <span style={{ color: STATUS_COLOR.present }}>Present {counts.present}</span>
+          <span style={{ color: STATUS_COLOR.late }}>Late {counts.late}</span>
+          <span style={{ color: STATUS_COLOR.absent }}>Absent {counts.absent}</span>
+          {!closed && <span className="text-muted">Waiting {waiting}</span>}
+        </p>
+        <ul className="mt-3 divide-y divide-rule border-y border-rule">
+          {students.map((s) => {
+            const r = records[s.id]
+            return (
+              <li key={s.id} className="flex items-center justify-between gap-3 py-2">
+                <div>
+                  <p className="font-semibold leading-tight">{s.name}</p>
+                  <p className="text-xs text-muted">{s.roll ?? ''}</p>
+                </div>
+                <div className="flex items-center gap-2 text-sm">
+                  {r ? (
+                    <span className="font-medium capitalize" style={{ color: STATUS_COLOR[r.status] }}>{r.status}{r.status !== 'absent' && ` ${clock(r.marked_at)}`}{r.method === 'manual' && ' (by hand)'}</span>
+                  ) : (
+                    <span className="text-muted">Not yet</span>
+                  )}
+                  <select aria-label={`Mark ${s.name} by hand`} value="" onChange={(e) => e.target.value && manual(s.id, e.target.value as Status)} className="rounded-md border border-rule bg-white px-1 py-1 text-xs">
+                    <option value="">Edit</option>
+                    <option value="present">Present</option>
+                    <option value="late">Late</option>
+                    <option value="absent">Absent</option>
+                  </select>
+                </div>
+              </li>
+            )
+          })}
+        </ul>
+      </section>
+    </div>
+  )
+}

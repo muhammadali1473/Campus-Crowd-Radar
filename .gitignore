@@ -46,3 +46,5 @@ next-env.d.ts
 
 # Word temp/lock files
 ~$*
+
+.demo-accounts.txt

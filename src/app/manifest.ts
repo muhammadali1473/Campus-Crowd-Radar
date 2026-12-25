@@ -2,13 +2,13 @@ import type { MetadataRoute } from 'next'
 
 export default function manifest(): MetadataRoute.Manifest {
   return {
-    name: 'Campus Crowd Radar',
-    short_name: 'Crowd Radar',
-    description: 'Live crowd levels for every spot on campus.',
+    name: 'Face Attendance',
+    short_name: 'Attendance',
+    description: 'Look at the camera and you are marked present.',
     start_url: '/',
     display: 'standalone',
-    background_color: '#020617',
-    theme_color: '#020617',
+    background_color: '#eef1f4',
+    theme_color: '#eef1f4',
     icons: [{ src: '/icon.svg', sizes: 'any', type: 'image/svg+xml', purpose: 'any' }],
   }
 }

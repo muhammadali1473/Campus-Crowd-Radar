@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Barlow_Condensed, Public_Sans, Noto_Sans_Arabic } from "next/font/google";
-import { I18nProvider } from "@/lib/i18n";
+import { Suspense } from "react";
+import SiteHeader from "@/components/SiteHeader";
 import "./globals.css";
 
 const display = Barlow_Condensed({
@@ -22,14 +23,19 @@ const body = Public_Sans({
 export const viewport = { themeColor: "#eef1f4" };
 
 export const metadata: Metadata = {
-  title: "Campus Crowd Radar",
-  description: "Live crowd levels for every spot on campus.",
+  title: "Face Attendance",
+  description: "Look at the camera and you are marked present. UET Mardan.",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html lang="en" className={`${display.variable} ${body.variable} ${urdu.variable} h-full antialiased`}>
-      <body className="min-h-full flex flex-col"><I18nProvider>{children}</I18nProvider></body>
+      <body className="min-h-full flex flex-col">
+        <Suspense fallback={<div className="h-[72px]" />}>
+          <SiteHeader />
+        </Suspense>
+        {children}
+      </body>
     </html>
   );
 }

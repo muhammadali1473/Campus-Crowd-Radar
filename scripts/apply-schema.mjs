@@ -9,9 +9,8 @@ const client = new pg.Client({
 await client.connect()
 try {
   await client.query(sql)
-  await client.query(readFileSync(new URL('../supabase/seed.sql', import.meta.url), 'utf8'))
-  const { rows } = await client.query('select slug from public.spots order by slug')
-  console.log('schema applied; spots:', rows.map((r) => r.slug).join(', '))
+  const { rows } = await client.query("select table_name from information_schema.tables where table_schema='public' and table_name in ('courses','enrollments','face_templates','class_sessions','attendance') order by 1")
+  console.log('schema applied; tables:', rows.map((r) => r.table_name).join(', '))
 } finally {
   await client.end()
 }

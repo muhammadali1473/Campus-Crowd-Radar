@@ -30,46 +30,6 @@ body {
   border-radius: 2px;
 }
 
-/* campus map: printed-paper dot grid */
-.map-bg {
-  background:
-    radial-gradient(circle at 1px 1px, rgba(20, 33, 61, 0.16) 1px, transparent 0) 0 0 / 22px 22px,
-    var(--panel);
-}
-
-/* heat blob drawn under each spot; size and colour follow the crowd level */
-.heat {
-  position: absolute;
-  border-radius: 9999px;
-  transform: translate(-50%, -50%);
-  mix-blend-mode: multiply;
-  pointer-events: none;
-  transition: width 0.8s ease, height 0.8s ease, background 0.8s ease;
-}
-
-@keyframes pulse-ring {
-  0% { transform: scale(0.6); opacity: 0.55; }
-  100% { transform: scale(1.6); opacity: 0; }
-}
-.pulse-ring { animation: pulse-ring 1.4s ease-out infinite; }
-
-@media (prefers-reduced-motion: reduce) {
-  .pulse-ring { animation: none; opacity: 0; }
-  .heat { transition: none; }
-}
-
-/* Leaflet campus map pins */
-.cm-icon { background: none; border: 0; }
-.cm-pin { position: absolute; left: 0; top: 0; display: flex; transform: translate(-50%, -8px); flex-direction: column; align-items: center; gap: 3px; width: max-content; }
-.cm-dot { width: 14px; height: 14px; border-radius: 9999px; border: 2px solid #fff; box-shadow: 0 0 0 1px rgba(20,33,61,.5); }
-.cm-dot.cm-selected { box-shadow: 0 0 0 3px #14213d; }
-.cm-dot.cm-packed { animation: cm-pulse 1.6s ease-out infinite; }
-@keyframes cm-pulse { 0% { box-shadow: 0 0 0 0 currentColor; } 100% { box-shadow: 0 0 0 12px transparent; } }
-.cm-label { max-width: 84px; padding: 1px 5px; border-radius: 3px; background: rgba(255,255,255,.92); color: #14213d; font: 600 12px/1.15 var(--font-display), sans-serif; text-align: center; white-space: normal; }
-.cm-label-selected { background: #14213d; color: #fff; }
-@media (min-width: 640px) { .cm-label { max-width: none; white-space: nowrap; font-size: 13px; } }
-@media (prefers-reduced-motion: reduce) { .cm-dot.cm-packed { animation: none; } }
-
 /* Urdu: Arabic-script font for everything, display face included */
 html[lang="ur"] body,
 html[lang="ur"] [class*="font-display"] {
