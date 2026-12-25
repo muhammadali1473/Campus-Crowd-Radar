@@ -266,6 +266,21 @@ create unique index if not exists class_sessions_slot_day_key on public.class_se
 
 create unique index if not exists profiles_roll_no_key on public.profiles(roll_no) where roll_no is not null;
 
+-- Every person gets a short unique ID code (FA-00001, FA-00002, ...), shown on the welcome screen and in reports.
+create sequence if not exists public.student_code_seq start 1;
+alter table public.profiles add column if not exists student_code text;
+create unique index if not exists profiles_student_code_key on public.profiles(student_code);
+create or replace function public.assign_student_code() returns trigger
+language plpgsql security definer set search_path = public as $$
+begin
+  if new.student_code is null then new.student_code := 'FA-' || lpad(nextval('public.student_code_seq')::text, 5, '0'); end if;
+  return new;
+end $$;
+drop trigger if exists profiles_student_code on public.profiles;
+create trigger profiles_student_code before insert on public.profiles
+  for each row execute function public.assign_student_code();
+update public.profiles set student_code = 'FA-' || lpad(nextval('public.student_code_seq')::text, 5, '0') where student_code is null;
+
 -- Called by the classroom screen every minute. Closes finished classes (absent for the rest) and opens
 -- the class whose timetable slot is running now (from 10 minutes before the start). Only for courses the caller teaches.
 create or replace function public.sync_sessions() returns int

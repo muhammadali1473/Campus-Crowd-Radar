@@ -34,6 +34,18 @@ async function Dashboard(): Promise<React.ReactNode> {
         <p className="mt-2 text-muted">Your attendance across all courses.</p>
       </div>
 
+      <section className="card flex flex-wrap items-center justify-between gap-4 p-4">
+        <div>
+          <p className="text-sm text-muted">Your attendance ID</p>
+          <p className="font-[family-name:var(--font-display)] text-5xl leading-none tabular-nums">{v.code ?? '-'}</p>
+        </div>
+        <dl className="text-sm">
+          <div className="flex gap-2"><dt className="text-muted">Name</dt><dd className="font-semibold">{v.name}</dd></div>
+          <div className="flex gap-2"><dt className="text-muted">Roll no</dt><dd className="font-semibold">{v.roll ?? 'not set'}</dd></div>
+        </dl>
+        <p className="max-w-xs text-xs text-muted">Shown on the classroom screen when the camera recognises you. If the camera cannot, tell the teacher this code.</p>
+      </section>
+
       <section className={`rounded-lg border bg-white p-4 ${face ? 'border-rule' : 'border-[#c98a0b]'}`}>
         {face ? (
           <div className="flex flex-wrap items-center justify-between gap-3">

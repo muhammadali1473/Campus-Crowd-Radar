@@ -21,14 +21,14 @@ async function Report({ params }: { params: Promise<{ id: string }> }): Promise<
   const { data: course } = await supabase.from('courses').select('id,code,name').eq('id', id).maybeSingle()
   if (!course) notFound()
   const [{ data: roster }, { data: sessions }] = await Promise.all([
-    supabase.from('enrollments').select('profiles(id,full_name,roll_no)').eq('course_id', id),
+    supabase.from('enrollments').select('profiles(id,full_name,roll_no,student_code)').eq('course_id', id),
     supabase.from('class_sessions').select('id,starts_at').eq('course_id', id).eq('status', 'closed').order('starts_at', { ascending: true }),
   ])
   const sessionIds = (sessions ?? []).map((s) => s.id)
   const { data: att } = sessionIds.length ? await supabase.from('attendance').select('session_id,student_id,status').in('session_id', sessionIds) : { data: [] }
   const cell = new Map((att ?? []).map((a) => [`${a.session_id}:${a.student_id}`, a.status as Status]))
   const students = (roster ?? [])
-    .flatMap((r) => (r.profiles ? [r.profiles as unknown as { id: string; full_name: string; roll_no: string | null }] : []))
+    .flatMap((r) => (r.profiles ? [r.profiles as unknown as { id: string; full_name: string; roll_no: string | null; student_code: string | null }] : []))
     .sort((a, b) => a.full_name.localeCompare(b.full_name))
   const list = sessions ?? []
   const rows = students.map((s) => {
@@ -67,7 +67,7 @@ async function Report({ params }: { params: Promise<{ id: string }> }): Promise<
               <tr key={s.id} className="border-b border-rule last:border-0">
                 <th scope="row" className="sticky left-0 whitespace-nowrap bg-white px-3 py-2 text-left font-semibold">
                   {s.full_name}
-                  <span className="block text-xs font-normal text-muted">{s.roll_no}</span>
+                  <span className="block text-xs font-normal text-muted">{[s.roll_no, s.student_code].filter(Boolean).join(' · ')}</span>
                 </th>
                 <td className="px-3 py-2 font-bold tabular-nums" style={{ color: t.pct !== null && t.pct < MIN_PERCENT ? '#b42a2a' : undefined }}>{t.pct === null ? '–' : `${t.pct}%`}</td>
                 {marks.map((m, i) => (

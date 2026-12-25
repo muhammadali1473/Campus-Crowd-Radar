@@ -4,7 +4,7 @@ import { useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { createClient } from '@/lib/supabase/client'
 
-export type AdminUser = { id: string; name: string; roll: string | null; role: 'student' | 'teacher' | 'admin'; face: boolean }
+export type AdminUser = { id: string; name: string; roll: string | null; code: string | null; role: 'student' | 'teacher' | 'admin'; face: boolean }
 export type Slot = { id: string; weekday: number; start: string; minutes: number }
 export type AdminCourse = { id: string; code: string; name: string; teacherId: string | null; students: string[]; slots: Slot[] }
 
@@ -132,13 +132,14 @@ export default function AdminPanel({ courses, users }: { courses: AdminCourse[];
         <div className="overflow-x-auto card">
           <table className="w-full min-w-max text-sm">
             <thead>
-              <tr className="border-b border-rule text-left"><th scope="col" className="px-3 py-2">Name</th><th scope="col" className="px-3 py-2">Roll no</th><th scope="col" className="px-3 py-2">Role</th><th scope="col" className="px-3 py-2">Face</th></tr>
+              <tr className="border-b border-rule text-left"><th scope="col" className="px-3 py-2">Name</th><th scope="col" className="px-3 py-2">Roll no</th><th scope="col" className="px-3 py-2">ID code</th><th scope="col" className="px-3 py-2">Role</th><th scope="col" className="px-3 py-2">Face</th></tr>
             </thead>
             <tbody>
               {users.map((u) => (
                 <tr key={u.id} className="border-b border-rule last:border-0">
                   <td className="px-3 py-2 font-semibold">{u.name}</td>
                   <td className="px-3 py-2 text-muted">{u.roll ?? ''}</td>
+                  <td className="px-3 py-2 tabular-nums text-muted">{u.code ?? ''}</td>
                   <td className="px-3 py-2">
                     <select aria-label={`Role for ${u.name}`} className={field} value={u.role} onChange={(e) => setRole(u.id, e.target.value)}>
                       <option value="student">Student</option>

@@ -55,6 +55,10 @@ try {
   const add = await post('/api/students', teacher, { fullName: 'Test Walkin', rollNo: 'TEST-777', courseId: web[0].id })
   assert.equal(add.status, 200, JSON.stringify(add.body)); createdUser = add.body.student.id; ok('teacher adds a walk-in student')
   assert.equal((await db.query('select 1 from public.enrollments where student_id = $1 and course_id = $2', [createdUser, web[0].id])).rowCount, 1); ok('the new student is on the course')
+  const code = (await db.query('select student_code from public.profiles where id = $1', [createdUser])).rows[0].student_code
+  assert.match(code, /^FA-\d{5}$/); ok(`the new student got a unique ID code (${code})`)
+  const dupCodes = (await db.query('select count(*)::int as n from (select student_code from public.profiles group by 1 having count(*) > 1) d')).rows[0].n
+  assert.equal(dupCodes, 0); ok('no two people share an ID code')
   assert.equal((await post('/api/students', teacher, { fullName: 'Again', rollNo: 'TEST-777', courseId: web[0].id })).status, 409); ok('the same roll number cannot be used twice')
   console.log('\nall api checks passed')
 } finally {

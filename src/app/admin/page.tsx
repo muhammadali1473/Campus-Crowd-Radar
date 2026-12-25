@@ -15,13 +15,13 @@ async function Dashboard(): Promise<React.ReactNode> {
   await supabase.rpc('close_overdue_sessions')
   const [{ data: courses }, { data: users }, { data: faces }, { count: sessions }, { count: marks }] = await Promise.all([
     supabase.from('courses').select('id,code,name,teacher_id,enrollments(student_id),course_slots(id,weekday,start_time,minutes)').order('code'),
-    supabase.from('profiles').select('id,full_name,roll_no,role').order('full_name'),
+    supabase.from('profiles').select('id,full_name,roll_no,role,student_code').order('full_name'),
     supabase.rpc('enrolled_faces'),
     supabase.from('class_sessions').select('id', { count: 'exact', head: true }),
     supabase.from('attendance').select('id', { count: 'exact', head: true }),
   ])
   const faceSet = new Set((faces ?? []) as unknown as string[])
-  const people: AdminUser[] = (users ?? []).map((u) => ({ id: u.id, name: u.full_name ?? '', roll: u.roll_no, role: u.role as AdminUser['role'], face: faceSet.has(u.id) }))
+  const people: AdminUser[] = (users ?? []).map((u) => ({ id: u.id, name: u.full_name ?? '', roll: u.roll_no, code: u.student_code, role: u.role as AdminUser['role'], face: faceSet.has(u.id) }))
   const list: AdminCourse[] = (courses ?? []).map((c) => ({
     id: c.id,
     code: c.code,

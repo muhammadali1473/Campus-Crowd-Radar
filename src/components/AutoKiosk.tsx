@@ -9,7 +9,7 @@ import { clock, STATUS_COLOR, type Status } from '@/lib/stats'
 import { Icon, STATUS_ICON } from '@/components/Icon'
 
 type Rec = { status: Status; marked_at: string; method: string }
-type Student = { id: string; name: string; roll: string | null }
+type Student = { id: string; name: string; roll: string | null; code: string | null }
 type OpenSession = { id: string; course_id: string; starts_at: string; ends_at: string; name: string }
 type Course = { id: string; name: string }
 type Banner = { title: string; sub: string; color: string }
@@ -55,12 +55,15 @@ export default function AutoKiosk() {
   const [regMessage, setRegMessage] = useState<string | null>(null)
 
   const activeRef = useRef(activeId)
+  const rosterRef = useRef<Student[]>([])
+  const [codeInput, setCodeInput] = useState('')
   const recordsRef = useRef(records)
   const regRef = useRef<{ student: string; samples: number[][]; last: number } | null>(null)
   const active = sessions.find((s) => s.id === activeId) ?? null
 
   useEffect(() => {
     activeRef.current = activeId
+    rosterRef.current = active ? roster : []
     recordsRef.current = records
   })
 
@@ -111,15 +114,15 @@ export default function AutoKiosk() {
     let cancelled = false
     ;(async () => {
       const [r, a, g] = await Promise.all([
-        supabase.from('enrollments').select('profiles(id,full_name,roll_no)').eq('course_id', active.course_id),
+        supabase.from('enrollments').select('profiles(id,full_name,roll_no,student_code)').eq('course_id', active.course_id),
         supabase.from('attendance').select('student_id,status,marked_at,method').eq('session_id', active.id),
         supabase.rpc('course_face_gallery', { p_course: active.course_id }),
       ])
       if (cancelled) return
       setRoster(
         (r.data ?? [])
-          .flatMap((x) => (x.profiles ? [x.profiles as unknown as { id: string; full_name: string; roll_no: string | null }] : []))
-          .map((p) => ({ id: p.id, name: p.full_name, roll: p.roll_no }))
+          .flatMap((x) => (x.profiles ? [x.profiles as unknown as { id: string; full_name: string; roll_no: string | null; student_code: string | null }] : []))
+          .map((p) => ({ id: p.id, name: p.full_name, roll: p.roll_no, code: p.student_code }))
           .sort((x, y) => x.name.localeCompare(y.name)),
       )
       recordsRef.current = Object.fromEntries((a.data ?? []).map((x) => [x.student_id, { status: x.status as Status, marked_at: x.marked_at, method: x.method }]))
@@ -151,14 +154,14 @@ export default function AutoKiosk() {
     async (courseId: string) => {
       if (!courseId) return setRegStudents([])
       const [r, g] = await Promise.all([
-        supabase.from('enrollments').select('profiles(id,full_name,roll_no)').eq('course_id', courseId),
+        supabase.from('enrollments').select('profiles(id,full_name,roll_no,student_code)').eq('course_id', courseId),
         supabase.rpc('course_face_gallery', { p_course: courseId }),
       ])
       const withFace = new Set((g.data ?? []).map((x: { student_id: string }) => x.student_id))
       setRegStudents(
         (r.data ?? [])
-          .flatMap((x) => (x.profiles ? [x.profiles as unknown as { id: string; full_name: string; roll_no: string | null }] : []))
-          .map((p) => ({ id: p.id, name: p.full_name, roll: p.roll_no, face: withFace.has(p.id) }))
+          .flatMap((x) => (x.profiles ? [x.profiles as unknown as { id: string; full_name: string; roll_no: string | null; student_code: string | null }] : []))
+          .map((p) => ({ id: p.id, name: p.full_name, roll: p.roll_no, code: p.student_code, face: withFace.has(p.id) }))
           .sort((x, y) => Number(x.face) - Number(y.face) || x.name.localeCompare(y.name)),
       )
     },
@@ -191,7 +194,8 @@ export default function AutoKiosk() {
     }
     if (data === 'present' || data === 'late') {
       setRec(id, { status: data, marked_at: new Date().toISOString(), method: 'face' })
-      flash({ title: `Welcome, ${name.split(' ')[0]}`, sub: data === 'late' ? 'Marked late' : 'Marked present', color: STATUS_COLOR[data as Status] })
+      const st = rosterRef.current.find((x) => x.id === id)
+      flash({ title: `Welcome, ${name}`, sub: [st?.roll, st?.code, data === 'late' ? 'Marked late' : 'Marked present'].filter(Boolean).join(' · '), color: STATUS_COLOR[data as Status] })
       if (data === 'late') beep.late()
       else beep.ok()
     }
@@ -289,18 +293,20 @@ export default function AutoKiosk() {
             let label = 'Not recognised'
             if (!m) sawUnknown = true
             else {
+              const st = rosterRef.current.find((x) => x.id === m.id)
+              const who = st?.roll ? `${m.name} · ${st.roll}` : m.name
               const done = recordsRef.current[m.id]
               if (!activeRef.current) {
                 color = '#c4a068'
-                label = m.name
+                label = who
               } else if (done && done.status !== 'absent') {
                 color = '#0f8a63'
-                label = `${m.name} ✓`
+                label = `${who} ✓`
               } else {
                 const ear = (eyeAspectRatio(face.landmarks.getLeftEye()) + eyeAspectRatio(face.landmarks.getRightEye())) / 2
                 const r = verifier.current.update(m.id, ear, now)
                 color = '#c98a0b'
-                label = r.hits >= 3 && !r.ok ? `${m.name}: blink once` : m.name
+                label = r.hits >= 3 && !r.ok ? `${who}: blink once` : who
                 if (r.ok && (cooldown.current.get(m.id) ?? 0) < now) {
                   cooldown.current.set(m.id, now + 8000)
                   verifier.current.forget(m.id)
@@ -352,6 +358,23 @@ export default function AutoKiosk() {
     return () => document.removeEventListener('visibilitychange', onVisible)
   }, [])
 
+  async function markByCode() {
+    const v = codeInput.trim().toLowerCase()
+    if (!v || !activeId) return
+    const st = rosterRef.current.find((x) => x.code?.toLowerCase() === v || x.roll?.toLowerCase() === v)
+    if (!st) {
+      flash({ title: 'Code not found', sub: 'Check the student code or roll number', color: STATUS_COLOR.absent })
+      beep.fail()
+      return
+    }
+    const { error: err } = await supabase.rpc('mark_attendance', { p_session: activeId, p_student: st.id, p_method: 'manual', p_status: 'present', p_note: 'Marked by code' })
+    if (err) return setError(err.message)
+    setRec(st.id, { status: 'present', marked_at: new Date().toISOString(), method: 'manual' })
+    flash({ title: `Welcome, ${st.name}`, sub: [st.roll, st.code, 'Marked present by code'].filter(Boolean).join(' · '), color: STATUS_COLOR.present })
+    beep.ok()
+    setCodeInput('')
+  }
+
   function beginRegistration() {
     if (!regStudent || !consent) return
     setRegMessage(null)
@@ -369,7 +392,7 @@ export default function AutoKiosk() {
     await loadRegStudents(regCourse)
     setRegStudent(body.student.id)
     setRegMessage(`${body.student.name} was added. Tick the consent box and scan their face.`)
-    if (active && active.course_id === regCourse) setRoster((r) => [...r, { id: body.student.id, name: body.student.name, roll: body.student.roll }])
+    if (active && active.course_id === regCourse) setRoster((r) => [...r, { id: body.student.id, name: body.student.name, roll: body.student.roll, code: null }])
   }
 
   const shownRecords = useMemo<Record<string, Rec>>(() => (active ? records : {}), [active, records])
@@ -444,7 +467,7 @@ export default function AutoKiosk() {
                 const r = shownRecords[s.id]
                 return (
                   <li key={s.id} className="flex items-center justify-between gap-3 py-2 text-sm">
-                    <span className="font-semibold">{s.name}</span>
+                    <span><span className="font-semibold">{s.name}</span><span className="block text-xs text-muted">{[s.roll, s.code].filter(Boolean).join(' · ')}</span></span>
                     {r ? (
                       <span className="flex items-center gap-1.5 font-medium capitalize" style={{ color: STATUS_COLOR[r.status] }}><Icon name={STATUS_ICON[r.status]} size={15} />{r.status}{r.status !== 'absent' && ` ${clock(r.marked_at)}`}</span>
                     ) : (
@@ -454,6 +477,12 @@ export default function AutoKiosk() {
                 )
               })}
             </ul>
+          )}
+          {active && (
+            <form className="mt-3 flex gap-2" onSubmit={(e) => { e.preventDefault(); void markByCode() }}>
+              <input aria-label="Student code or roll number" className={input} placeholder="Face not working? Type the student code or roll no" value={codeInput} onChange={(e) => setCodeInput(e.target.value)} />
+              <button className="btn-primary px-3 py-2 text-sm" disabled={!codeInput.trim()}>Mark</button>
+            </form>
           )}
         </div>
 
