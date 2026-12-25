@@ -487,7 +487,7 @@ export default function AutoKiosk() {
         {walkOpen && !registering && camera === 'on' && (
           <div className="card mt-3 space-y-3 border-brass p-4" role="dialog" aria-label="New face">
             <p className="font-[family-name:var(--font-display)] text-3xl leading-tight">New face. Who are you?</p>
-            <p className="text-sm text-muted">Type your name once. The camera will remember you, give you a unique code, add you to all of this teacher's classes, and mark you present. From the next class you are marked automatically.</p>
+            <p className="text-sm text-muted">Type your name once. The camera will remember you, give you a unique code, add you to all of this teacher&apos;s classes, and mark you present. From the next class you are marked automatically.</p>
             <div className="grid gap-2 sm:grid-cols-2">
               <input className={input} placeholder="Full name" aria-label="Full name" value={walkName} onChange={(e) => setWalkName(e.target.value)} />
               <input className={input} placeholder="Roll number (optional)" aria-label="Roll number" value={walkRoll} onChange={(e) => setWalkRoll(e.target.value)} />
