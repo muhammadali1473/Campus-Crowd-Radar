@@ -261,8 +261,8 @@ export default function CrowdRadar({ spots, initialCounts, initialNet, userId, i
                   </p>
                   {hasReports && <p className="text-xs text-muted">{t('adjusted')}</p>}
                 </div>
-                <p className="text-end font-[family-name:var(--font-display)] leading-none tabular-nums">
-                  <span className="text-4xl font-bold">{wait === 0 ? t('noWait') : wait}</span>
+                <p className="shrink-0 text-end font-[family-name:var(--font-display)] leading-none tabular-nums">
+                  <span className={`font-bold ${wait === 0 ? 'text-2xl sm:text-4xl' : 'text-3xl sm:text-4xl'}`}>{wait === 0 ? t('noWait') : wait}</span>
                   <span className="block text-sm font-medium text-muted">{wait === 0 ? t('rightNow') : t('minWait')}</span>
                 </p>
                 <div className="h-1 overflow-hidden rounded-full bg-rule" role="progressbar" aria-label={`${nameOf(s)}`} aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100}>
