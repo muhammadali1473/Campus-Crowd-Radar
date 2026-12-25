@@ -1,26 +1,66 @@
 @import "tailwindcss";
 
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  --paper: #eef1f4;
+  --panel: #ffffff;
+  --ink: #14213d;
+  --muted: #5b6678;
+  --rule: #cbd2dc;
 }
 
 @theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+  --color-paper: var(--paper);
+  --color-panel: var(--panel);
+  --color-ink: var(--ink);
+  --color-muted: var(--muted);
+  --color-rule: var(--rule);
+  --font-sans: var(--font-body);
+  --font-display: var(--font-display);
 }
 
 body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  background: var(--paper);
+  color: var(--ink);
+  font-family: var(--font-body), system-ui, sans-serif;
 }
+
+:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
+  border-radius: 2px;
+}
+
+/* campus map: printed-paper dot grid */
+.map-bg {
+  background:
+    radial-gradient(circle at 1px 1px, rgba(20, 33, 61, 0.16) 1px, transparent 0) 0 0 / 22px 22px,
+    var(--panel);
+}
+
+/* heat blob drawn under each spot; size and colour follow the crowd level */
+.heat {
+  position: absolute;
+  border-radius: 9999px;
+  transform: translate(-50%, -50%);
+  mix-blend-mode: multiply;
+  pointer-events: none;
+  transition: width 0.8s ease, height 0.8s ease, background 0.8s ease;
+}
+
+@keyframes pulse-ring {
+  0% { transform: scale(0.6); opacity: 0.55; }
+  100% { transform: scale(1.6); opacity: 0; }
+}
+.pulse-ring { animation: pulse-ring 1.4s ease-out infinite; }
+
+@media (prefers-reduced-motion: reduce) {
+  .pulse-ring { animation: none; opacity: 0; }
+  .heat { transition: none; }
+}
+
+/* Urdu: Arabic-script font for everything, display face included */
+html[lang="ur"] body,
+html[lang="ur"] [class*="font-display"] {
+  font-family: var(--font-urdu), system-ui, sans-serif !important;
+}
+html[lang="ur"] [class*="font-display"] { letter-spacing: 0; line-height: 1.35; }
