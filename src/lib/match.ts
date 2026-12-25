@@ -26,6 +26,23 @@ export function bestMatch(descriptor: ArrayLike<number>, gallery: GalleryEntry[]
   return best && best.distance < MATCH_THRESHOLD ? best : null
 }
 
+export const DUPLICATE_THRESHOLD = 0.45 // stricter than a match: a new face this close to someone else is probably them
+
+// Is a face being registered already registered to a different student? Returns that student, or null.
+export function findDuplicate(descriptors: ArrayLike<number>[], gallery: GalleryEntry[], exceptId?: string): { id: string; name: string; distance: number } | null {
+  let best: { id: string; name: string; distance: number } | null = null
+  for (const g of gallery) {
+    if (g.id === exceptId) continue
+    for (const d of g.descriptors) {
+      for (const mine of descriptors) {
+        const dist = distance(mine, d)
+        if (dist < DUPLICATE_THRESHOLD && (!best || dist < best.distance)) best = { id: g.id, name: g.name, distance: dist }
+      }
+    }
+  }
+  return best
+}
+
 // Eye aspect ratio from the 6 landmark points of one eye: small when the eye is closed.
 export function eyeAspectRatio(eye: Point[]): number {
   const d = (p: Point, q: Point) => Math.hypot(p.x - q.x, p.y - q.y)

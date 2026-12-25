@@ -1,6 +1,6 @@
 // Quick checks for the matching rules: node scripts/test-match.mjs
 import assert from 'node:assert/strict'
-import { bestMatch, distance, eyeAspectRatio, Verifier, MATCH_THRESHOLD } from '../src/lib/match.ts'
+import { bestMatch, distance, eyeAspectRatio, findDuplicate, Verifier, MATCH_THRESHOLD } from '../src/lib/match.ts'
 
 const rnd = (seed) => { let s = seed; return () => (s = (s * 16807) % 2147483647) / 2147483647 }
 const face = (seed) => { const r = rnd(seed); return Array.from({ length: 128 }, () => r() - 0.5) }
@@ -33,5 +33,10 @@ assert.equal(v.update('b', 0.3, 200).ok, true, 'without the blink rule 3 frames 
 v = new Verifier(true)
 v.update('c', 0.3, 0); v.update('c', 0.15, 100); v.update('c', 0.3, 200)
 assert.equal(v.update('c', 0.3, 5000).ok, false, 'a gap of over 2 seconds resets the count')
+
+// registering a face that already belongs to someone else
+assert.equal(findDuplicate([noisy(ali, 0.1, 21)], gallery, 'sara')?.id, 'ali', 'a new student with Ali face is refused')
+assert.equal(findDuplicate([noisy(ali, 0.1, 22)], gallery, 'ali'), null, 're-registering yourself is fine')
+assert.equal(findDuplicate([face(555)], gallery, 'new'), null, 'a genuinely new face is accepted')
 
 console.log('all match checks passed')

@@ -5,7 +5,10 @@ import { useRouter } from 'next/navigation'
 import { createClient } from '@/lib/supabase/client'
 
 export type AdminUser = { id: string; name: string; roll: string | null; role: 'student' | 'teacher' | 'admin'; face: boolean }
-export type AdminCourse = { id: string; code: string; name: string; teacherId: string | null; students: string[] }
+export type Slot = { id: string; weekday: number; start: string; minutes: number }
+export type AdminCourse = { id: string; code: string; name: string; teacherId: string | null; students: string[]; slots: Slot[] }
+
+const DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
 
 const field = 'card px-2 py-1.5 text-sm'
 const btn = 'rounded-lg border border-ink px-3 py-1.5 text-sm font-semibold hover:bg-ink hover:text-white disabled:opacity-40'
@@ -17,6 +20,9 @@ export default function AdminPanel({ courses, users }: { courses: AdminCourse[];
   const [code, setCode] = useState('')
   const [name, setName] = useState('')
   const [teacher, setTeacher] = useState('')
+  const [slotDay, setSlotDay] = useState('1')
+  const [slotTime, setSlotTime] = useState('09:00')
+  const [slotMinutes, setSlotMinutes] = useState('60')
   const teachers = users.filter((u) => u.role === 'teacher' || u.role === 'admin')
   const students = users.filter((u) => u.role === 'student')
   const nameOf = (id: string) => users.find((u) => u.id === id)?.name ?? 'Unknown'
@@ -84,6 +90,30 @@ export default function AdminPanel({ courses, users }: { courses: AdminCourse[];
                   ))}
                   {c.students.length === 0 && <li className="text-sm text-muted">No students yet.</li>}
                 </ul>
+                <div className="mt-4 border-t border-rule pt-3">
+                  <p className="text-sm font-semibold">Weekly timetable <span className="font-normal text-muted">(classes open and close by themselves)</span></p>
+                  <ul className="mt-2 flex flex-wrap gap-1.5">
+                    {[...c.slots].sort((a, b) => a.weekday - b.weekday || a.start.localeCompare(b.start)).map((sl) => (
+                      <li key={sl.id} className="flex items-center gap-1 rounded-full border border-rule px-2.5 py-0.5 text-xs">
+                        {DAYS[sl.weekday]} {sl.start} · {sl.minutes} min
+                        <button aria-label={`Remove ${DAYS[sl.weekday]} ${sl.start} slot`} className="font-bold text-muted hover:text-[#b42a2a]" onClick={() => run(supabase.from('course_slots').delete().eq('id', sl.id))}>×</button>
+                      </li>
+                    ))}
+                    {c.slots.length === 0 && <li className="text-sm text-muted">No timetable yet.</li>}
+                  </ul>
+                  <form
+                    className="mt-2 flex flex-wrap items-center gap-2"
+                    onSubmit={(e) => {
+                      e.preventDefault()
+                      run(supabase.from('course_slots').insert({ course_id: c.id, weekday: Number(slotDay), start_time: slotTime, minutes: Number(slotMinutes) }))
+                    }}
+                  >
+                    <select aria-label="Day" className={field} value={slotDay} onChange={(e) => setSlotDay(e.target.value)}>{DAYS.map((d, i) => <option key={d} value={i}>{d}</option>)}</select>
+                    <input aria-label="Start time" type="time" className={field} value={slotTime} onChange={(e) => setSlotTime(e.target.value)} required />
+                    <input aria-label="Minutes" type="number" min={10} max={300} className={`${field} w-20`} value={slotMinutes} onChange={(e) => setSlotMinutes(e.target.value)} required />
+                    <button className={btn}>Add slot</button>
+                  </form>
+                </div>
                 {free.length > 0 && (
                   <select aria-label={`Add a student to ${c.name}`} className={`${field} mt-3`} value="" onChange={(e) => e.target.value && run(supabase.from('enrollments').insert({ course_id: c.id, student_id: e.target.value }))}>
                     <option value="">Add a student…</option>

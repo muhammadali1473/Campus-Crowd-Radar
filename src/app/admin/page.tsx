@@ -14,7 +14,7 @@ async function Dashboard(): Promise<React.ReactNode> {
   const supabase = await createClient()
   await supabase.rpc('close_overdue_sessions')
   const [{ data: courses }, { data: users }, { data: faces }, { count: sessions }, { count: marks }] = await Promise.all([
-    supabase.from('courses').select('id,code,name,teacher_id,enrollments(student_id)').order('code'),
+    supabase.from('courses').select('id,code,name,teacher_id,enrollments(student_id),course_slots(id,weekday,start_time,minutes)').order('code'),
     supabase.from('profiles').select('id,full_name,roll_no,role').order('full_name'),
     supabase.rpc('enrolled_faces'),
     supabase.from('class_sessions').select('id', { count: 'exact', head: true }),
@@ -28,6 +28,7 @@ async function Dashboard(): Promise<React.ReactNode> {
     name: c.name,
     teacherId: c.teacher_id,
     students: (c.enrollments as unknown as { student_id: string }[]).map((e) => e.student_id),
+    slots: (c.course_slots as unknown as { id: string; weekday: number; start_time: string; minutes: number }[]).map((s) => ({ id: s.id, weekday: s.weekday, start: s.start_time.slice(0, 5), minutes: s.minutes })),
   }))
   const studentCount = people.filter((p) => p.role === 'student').length
 

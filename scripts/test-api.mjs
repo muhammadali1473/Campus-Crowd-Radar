@@ -1,0 +1,67 @@
+// Checks the register and add-student routes against a running dev server (default http://localhost:3000).
+// Signs in as demo accounts and sends the session cookie the way a browser would. Cleans up after itself.
+import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
+import { createClient } from '@supabase/supabase-js'
+import pg from 'pg'
+
+const base = process.env.BASE ?? 'http://localhost:3000'
+const url = process.env.NEXT_PUBLIC_SUPABASE_URL
+const anon = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY
+const ref = new URL(url).hostname.split('.')[0]
+const pw = Object.fromEntries(readFileSync(new URL('../.demo-accounts.txt', import.meta.url), 'utf8').split('\n').filter(Boolean).map((l) => l.split(/\s+/)))
+
+async function cookieFor(email) {
+  const c = createClient(url, anon, { auth: { persistSession: false } })
+  const { data, error } = await c.auth.signInWithPassword({ email, password: pw[email] })
+  assert.ifError(error)
+  const value = 'base64-' + Buffer.from(JSON.stringify(data.session)).toString('base64url')
+  const parts = value.match(/.{1,3180}/g)
+  return parts.length === 1 ? `sb-${ref}-auth-token=${parts[0]}` : parts.map((p, i) => `sb-${ref}-auth-token.${i}=${p}`).join('; ')
+}
+const post = (path, cookie, body) => fetch(base + path, { method: 'POST', headers: { 'content-type': 'application/json', cookie: cookie ?? '' }, body: JSON.stringify(body) }).then(async (r) => ({ status: r.status, body: await r.json().catch(() => ({})) }))
+const ok = (n) => console.log('ok  ', n)
+
+const db = new pg.Client({ connectionString: process.env.POSTGRES_URL_NON_POOLING?.split('?')[0], ssl: { rejectUnauthorized: false } })
+await db.connect()
+const id = async (email) => (await db.query('select id from auth.users where email = $1', [email])).rows[0].id
+const s1 = await id('student01@attendance.demo'), s2 = await id('student02@attendance.demo')
+const stranger = (await db.query("select p.id from public.profiles p where p.role = 'student' and not exists (select 1 from public.enrollments e where e.student_id = p.id) limit 1")).rows[0]?.id
+const { rows: web } = await db.query("select id from public.courses where code = 'WEB-301'")
+const teacher = await cookieFor('teacher@attendance.demo')
+const student = await cookieFor('student03@attendance.demo')
+const rnd = (seed) => { let s = seed; return () => (s = (s * 16807) % 2147483647) / 2147483647 }
+const faceVec = (seed) => { const r = rnd(seed); return Array.from({ length: 128 }, () => r() - 0.5) }
+const mine = [faceVec(101), faceVec(101), faceVec(101)]
+let createdUser
+
+try {
+  assert.equal((await post('/api/faces/register', null, { studentId: s1, descriptors: mine, consent: true })).status, 403); ok('anonymous cannot register a face')
+  assert.equal((await post('/api/faces/register', student, { studentId: s1, descriptors: mine, consent: true })).status, 403); ok('a student cannot register a face')
+  assert.equal((await post('/api/faces/register', teacher, { studentId: s1, descriptors: mine, consent: false })).status, 400); ok('no consent, no registration')
+  assert.equal((await post('/api/faces/register', teacher, { studentId: s1, descriptors: [[1, 2, 3]], consent: true })).status, 400); ok('malformed face data is refused')
+  if (stranger) { assert.equal((await post('/api/faces/register', teacher, { studentId: stranger, descriptors: mine, consent: true })).status, 403); ok('teacher cannot register a student from another course') }
+
+  const reg = await post('/api/faces/register', teacher, { studentId: s1, descriptors: mine, consent: true })
+  assert.equal(reg.status, 200, JSON.stringify(reg.body)); ok('teacher registers a student at the camera')
+  const saved = await db.query('select jsonb_array_length(descriptors) as n from public.face_templates where student_id = $1', [s1])
+  assert.equal(saved.rows[0].n, 3); ok('three face templates saved')
+  const dup = await post('/api/faces/register', teacher, { studentId: s2, descriptors: mine, consent: true })
+  assert.equal(dup.status, 409); ok(`the same face cannot be registered to a second student (${dup.body.error})`)
+  assert.equal((await post('/api/faces/register', teacher, { studentId: s1, descriptors: mine, consent: true })).status, 200); ok('re-registering the same student works')
+
+  assert.equal((await post('/api/students', student, { fullName: 'X Y', rollNo: 'TEST-001', courseId: web[0].id })).status, 403); ok('a student cannot add students')
+  assert.equal((await post('/api/students', teacher, { fullName: 'X Y', rollNo: 'bad roll!', courseId: web[0].id })).status, 400); ok('bad roll number refused')
+  const add = await post('/api/students', teacher, { fullName: 'Test Walkin', rollNo: 'TEST-777', courseId: web[0].id })
+  assert.equal(add.status, 200, JSON.stringify(add.body)); createdUser = add.body.student.id; ok('teacher adds a walk-in student')
+  assert.equal((await db.query('select 1 from public.enrollments where student_id = $1 and course_id = $2', [createdUser, web[0].id])).rowCount, 1); ok('the new student is on the course')
+  assert.equal((await post('/api/students', teacher, { fullName: 'Again', rollNo: 'TEST-777', courseId: web[0].id })).status, 409); ok('the same roll number cannot be used twice')
+  console.log('\nall api checks passed')
+} finally {
+  await db.query('delete from public.face_templates where student_id = any($1)', [[s1, s2]])
+  if (createdUser) {
+    const admin = createClient(url, process.env.SUPABASE_SERVICE_ROLE_KEY, { auth: { persistSession: false } })
+    await admin.auth.admin.deleteUser(createdUser)
+  }
+  await db.end()
+}

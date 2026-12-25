@@ -1,0 +1,495 @@
+'use client'
+
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { createClient } from '@/lib/supabase/client'
+import { detectFaces, loadFaceApi, openCamera } from '@/lib/face'
+import { bestMatch, eyeAspectRatio, Verifier, type GalleryEntry } from '@/lib/match'
+import { beep, unlockSound } from '@/lib/sound'
+import { clock, STATUS_COLOR, type Status } from '@/lib/stats'
+import { Icon, STATUS_ICON } from '@/components/Icon'
+
+type Rec = { status: Status; marked_at: string; method: string }
+type Student = { id: string; name: string; roll: string | null }
+type OpenSession = { id: string; course_id: string; starts_at: string; ends_at: string; name: string }
+type Course = { id: string; name: string }
+type Banner = { title: string; sub: string; color: string }
+
+const SAMPLES = 3
+const PROMPTS = ['Look straight at the camera', 'Turn your head a little to the left', 'Turn your head a little to the right']
+
+export default function AutoKiosk() {
+  const supabase = useMemo(() => createClient(), [])
+  const video = useRef<HTMLVideoElement>(null)
+  const overlay = useRef<HTMLCanvasElement>(null)
+  const stream = useRef<MediaStream | null>(null)
+  const wake = useRef<{ release: () => Promise<void> } | null>(null)
+  const running = useRef(false)
+  const wanted = useRef(false)
+  const verifier = useRef(new Verifier(true))
+  const gallery = useRef<GalleryEntry[]>([])
+  const cooldown = useRef(new Map<string, number>())
+  const unknownSince = useRef<number | null>(null)
+  const lastUnknownSeen = useRef(0)
+  const bannerTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
+
+  const [sessions, setSessions] = useState<OpenSession[]>([])
+  const [activeId, setActiveId] = useState<string | null>(null)
+  const [roster, setRoster] = useState<Student[]>([])
+  const [records, setRecords] = useState<Record<string, Rec>>({})
+  const [camera, setCamera] = useState<'off' | 'loading' | 'on'>('off')
+  const [requireBlink, setRequireBlink] = useState(true)
+  const [banner, setBanner] = useState<Banner | null>(null)
+  const [unknown, setUnknown] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  const [live, setLive] = useState(false)
+
+  // registration
+  const [courses, setCourses] = useState<Course[]>([])
+  const [regCourse, setRegCourse] = useState('')
+  const [regStudents, setRegStudents] = useState<(Student & { face: boolean })[]>([])
+  const [regStudent, setRegStudent] = useState('')
+  const [consent, setConsent] = useState(false)
+  const [newName, setNewName] = useState('')
+  const [newRoll, setNewRoll] = useState('')
+  const [regStatus, setRegStatus] = useState<{ step: number; hint: string } | null>(null)
+  const [regMessage, setRegMessage] = useState<string | null>(null)
+
+  const activeRef = useRef(activeId)
+  const recordsRef = useRef(records)
+  const regRef = useRef<{ student: string; samples: number[][]; last: number } | null>(null)
+  const active = sessions.find((s) => s.id === activeId) ?? null
+
+  useEffect(() => {
+    activeRef.current = activeId
+    recordsRef.current = records
+  })
+
+  const flash = useCallback((b: Banner) => {
+    setBanner(b)
+    if (bannerTimer.current) clearTimeout(bannerTimer.current)
+    bannerTimer.current = setTimeout(() => setBanner(null), 3200)
+  }, [])
+
+  const setRec = useCallback((id: string, rec: Rec) => {
+    recordsRef.current = { ...recordsRef.current, [id]: rec }
+    setRecords(recordsRef.current)
+  }, [])
+
+  // ---- timetable sync: opens the class that is due, closes the ones that ended
+  const sync = useCallback(async () => {
+    await supabase.rpc('sync_sessions')
+    const { data } = await supabase.from('class_sessions').select('id,course_id,starts_at,ends_at,courses(name)').eq('status', 'open').order('starts_at', { ascending: false })
+    const list: OpenSession[] = (data ?? []).map((s) => ({ id: s.id, course_id: s.course_id, starts_at: s.starts_at, ends_at: s.ends_at, name: (s.courses as unknown as { name: string })?.name ?? 'Class' }))
+    setSessions(list)
+    setActiveId((cur) => (cur && list.some((s) => s.id === cur) ? cur : list[0]?.id ?? null))
+  }, [supabase])
+
+  useEffect(() => {
+    const first = setTimeout(sync, 0)
+    const t = setInterval(sync, 60000)
+    return () => {
+      clearTimeout(first)
+      clearInterval(t)
+    }
+  }, [sync])
+
+  // courses I can register students in
+  useEffect(() => {
+    supabase.from('courses').select('id,name').order('name').then(({ data }) => {
+      setCourses(data ?? [])
+      setRegCourse((c) => c || data?.[0]?.id || '')
+    })
+  }, [supabase])
+
+  // load roster, records and face gallery for the running class
+  useEffect(() => {
+    if (!active) {
+      recordsRef.current = {}
+      gallery.current = []
+      return
+    }
+    let cancelled = false
+    ;(async () => {
+      const [r, a, g] = await Promise.all([
+        supabase.from('enrollments').select('profiles(id,full_name,roll_no)').eq('course_id', active.course_id),
+        supabase.from('attendance').select('student_id,status,marked_at,method').eq('session_id', active.id),
+        supabase.rpc('course_face_gallery', { p_course: active.course_id }),
+      ])
+      if (cancelled) return
+      setRoster(
+        (r.data ?? [])
+          .flatMap((x) => (x.profiles ? [x.profiles as unknown as { id: string; full_name: string; roll_no: string | null }] : []))
+          .map((p) => ({ id: p.id, name: p.full_name, roll: p.roll_no }))
+          .sort((x, y) => x.name.localeCompare(y.name)),
+      )
+      recordsRef.current = Object.fromEntries((a.data ?? []).map((x) => [x.student_id, { status: x.status as Status, marked_at: x.marked_at, method: x.method }]))
+      setRecords(recordsRef.current)
+      gallery.current = (g.data ?? []).map((x: { student_id: string; full_name: string; descriptors: number[][] }) => ({ id: x.student_id, name: x.full_name, descriptors: x.descriptors }))
+    })()
+    return () => {
+      cancelled = true
+    }
+  }, [supabase, active])
+
+  // live roster
+  useEffect(() => {
+    if (!activeId) return
+    const channel = supabase
+      .channel(`auto-${activeId}`)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'attendance', filter: `session_id=eq.${activeId}` }, (p) => {
+        const row = p.new as { student_id?: string; status?: Status; marked_at?: string; method?: string }
+        if (row.student_id && row.status) setRec(row.student_id, { status: row.status, marked_at: row.marked_at ?? new Date().toISOString(), method: row.method ?? 'face' })
+      })
+      .subscribe((s) => setLive(s === 'SUBSCRIBED'))
+    return () => {
+      supabase.removeChannel(channel)
+    }
+  }, [supabase, activeId, setRec])
+
+  // students of the course chosen for registration, and who already has a face
+  const loadRegStudents = useCallback(
+    async (courseId: string) => {
+      if (!courseId) return setRegStudents([])
+      const [r, g] = await Promise.all([
+        supabase.from('enrollments').select('profiles(id,full_name,roll_no)').eq('course_id', courseId),
+        supabase.rpc('course_face_gallery', { p_course: courseId }),
+      ])
+      const withFace = new Set((g.data ?? []).map((x: { student_id: string }) => x.student_id))
+      setRegStudents(
+        (r.data ?? [])
+          .flatMap((x) => (x.profiles ? [x.profiles as unknown as { id: string; full_name: string; roll_no: string | null }] : []))
+          .map((p) => ({ id: p.id, name: p.full_name, roll: p.roll_no, face: withFace.has(p.id) }))
+          .sort((x, y) => Number(x.face) - Number(y.face) || x.name.localeCompare(y.name)),
+      )
+    },
+    [supabase],
+  )
+  useEffect(() => {
+    const t = setTimeout(() => void loadRegStudents(regCourse), 0)
+    return () => clearTimeout(t)
+  }, [regCourse, loadRegStudents])
+
+  // ---- camera
+  const stopCamera = useCallback(() => {
+    wanted.current = false
+    running.current = false
+    stream.current?.getTracks().forEach((t) => t.stop())
+    stream.current = null
+    void wake.current?.release().catch(() => {})
+    wake.current = null
+    setCamera('off')
+  }, [])
+  useEffect(() => stopCamera, [stopCamera])
+
+  async function mark(id: string, name: string, distance: number) {
+    const sessionId = activeRef.current
+    if (!sessionId) return
+    const { data, error: err } = await supabase.rpc('mark_attendance', { p_session: sessionId, p_student: id, p_method: 'face', p_confidence: Number(distance.toFixed(3)) })
+    if (err) {
+      setError(err.message)
+      return
+    }
+    if (data === 'present' || data === 'late') {
+      setRec(id, { status: data, marked_at: new Date().toISOString(), method: 'face' })
+      flash({ title: `Welcome, ${name.split(' ')[0]}`, sub: data === 'late' ? 'Marked late' : 'Marked present', color: STATUS_COLOR[data as Status] })
+      if (data === 'late') beep.late()
+      else beep.ok()
+    }
+  }
+
+  async function submitRegistration(studentId: string, samples: number[][]) {
+    const res = await fetch('/api/faces/register', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ studentId, descriptors: samples, consent: true }) })
+    const body = await res.json().catch(() => ({}))
+    regRef.current = null
+    setRegStatus(null)
+    if (res.ok) {
+      const name = regStudents.find((s) => s.id === studentId)?.name ?? 'Student'
+      setRegMessage(`${name} is registered. From now on the camera recognises them.`)
+      flash({ title: 'Registered', sub: name, color: STATUS_COLOR.present })
+      beep.ok()
+      setConsent(false)
+      await loadRegStudents(regCourse)
+      if (active && active.course_id === regCourse) {
+        const g = await supabase.rpc('course_face_gallery', { p_course: active.course_id })
+        gallery.current = (g.data ?? []).map((x: { student_id: string; full_name: string; descriptors: number[][] }) => ({ id: x.student_id, name: x.full_name, descriptors: x.descriptors }))
+      }
+    } else {
+      setRegMessage(body.error ?? 'Could not register this student.')
+      beep.fail()
+    }
+  }
+
+  async function startCamera() {
+    unlockSound()
+    setError(null)
+    wanted.current = true
+    setCamera('loading')
+    try {
+      const f = await loadFaceApi()
+      const v = video.current!
+      stream.current = await openCamera(v)
+      stream.current.getVideoTracks()[0]?.addEventListener('ended', () => {
+        running.current = false
+        setCamera('off')
+        if (wanted.current) setTimeout(() => wanted.current && startCamera(), 5000)
+      })
+      try {
+        const nav = navigator as Navigator & { wakeLock?: { request: (t: 'screen') => Promise<{ release: () => Promise<void> }> } }
+        wake.current = (await nav.wakeLock?.request('screen')) ?? null
+      } catch {
+        /* wake lock is optional */
+      }
+      verifier.current = new Verifier(requireBlink)
+      running.current = true
+      setCamera('on')
+
+      const loop = async () => {
+        if (!running.current) return
+        const faces = await detectFaces(f, v)
+        const c = overlay.current
+        const ctx = c?.getContext('2d')
+        if (c && ctx) {
+          c.width = v.videoWidth
+          c.height = v.videoHeight
+          ctx.clearRect(0, 0, c.width, c.height)
+          ctx.lineWidth = 4
+          ctx.font = '600 22px sans-serif'
+        }
+        const now = Date.now()
+        const reg = regRef.current
+
+        if (reg) {
+          // registration: take samples of the single face in front of the camera
+          if (faces.length === 0) setRegStatus({ step: reg.samples.length, hint: 'No face found. Move closer and face the camera.' })
+          else if (faces.length > 1) setRegStatus({ step: reg.samples.length, hint: 'Only one person should be in front of the camera.' })
+          else if (faces[0].detection.box.width / v.videoWidth < 0.2) setRegStatus({ step: reg.samples.length, hint: 'Come a little closer.' })
+          else {
+            setRegStatus({ step: reg.samples.length, hint: '' })
+            if (now - reg.last > 1500) {
+              reg.last = now
+              reg.samples.push(Array.from(faces[0].descriptor))
+              setRegStatus({ step: reg.samples.length, hint: '' })
+              if (reg.samples.length >= SAMPLES) {
+                const done = { ...reg }
+                regRef.current = null
+                await submitRegistration(done.student, done.samples)
+              }
+            }
+          }
+          if (ctx) for (const face of faces) {
+            const b = face.detection.box
+            ctx.strokeStyle = '#c4a068'
+            ctx.strokeRect(b.x, b.y, b.width, b.height)
+          }
+        } else {
+          let sawUnknown = false
+          for (const face of faces) {
+            const m = bestMatch(face.descriptor, gallery.current)
+            let color = '#b42a2a'
+            let label = 'Not recognised'
+            if (!m) sawUnknown = true
+            else {
+              const done = recordsRef.current[m.id]
+              if (!activeRef.current) {
+                color = '#c4a068'
+                label = m.name
+              } else if (done && done.status !== 'absent') {
+                color = '#0f8a63'
+                label = `${m.name} ✓`
+              } else {
+                const ear = (eyeAspectRatio(face.landmarks.getLeftEye()) + eyeAspectRatio(face.landmarks.getRightEye())) / 2
+                const r = verifier.current.update(m.id, ear, now)
+                color = '#c98a0b'
+                label = r.hits >= 3 && !r.ok ? `${m.name}: blink once` : m.name
+                if (r.ok && (cooldown.current.get(m.id) ?? 0) < now) {
+                  cooldown.current.set(m.id, now + 8000)
+                  verifier.current.forget(m.id)
+                  void mark(m.id, m.name, m.distance)
+                }
+              }
+            }
+            if (ctx) {
+              const b = face.detection.box
+              ctx.strokeStyle = color
+              ctx.strokeRect(b.x, b.y, b.width, b.height)
+              const w = ctx.measureText(label).width + 12
+              ctx.fillStyle = color
+              ctx.fillRect(b.x, Math.max(0, b.y - 30), w, 30)
+              ctx.fillStyle = '#fff'
+              ctx.fillText(label, b.x + 6, Math.max(22, b.y - 8))
+            }
+          }
+          if (sawUnknown) {
+            lastUnknownSeen.current = now
+            unknownSince.current ??= now
+            if (now - unknownSince.current > 2500) setUnknown(true)
+          } else if (now - lastUnknownSeen.current > 3000) {
+            unknownSince.current = null
+            setUnknown(false)
+          }
+        }
+        if (running.current) setTimeout(loop, 150)
+      }
+      void loop()
+    } catch (e) {
+      stopCamera()
+      setError(e instanceof Error && e.name === 'NotAllowedError' ? 'Camera access was blocked. Allow the camera in your browser.' : e instanceof Error ? e.message : 'Could not start the camera.')
+    }
+  }
+
+  // keep the screen awake again after the tab was hidden
+  useEffect(() => {
+    const onVisible = async () => {
+      if (document.visibilityState !== 'visible' || !running.current || wake.current) return
+      try {
+        const nav = navigator as Navigator & { wakeLock?: { request: (t: 'screen') => Promise<{ release: () => Promise<void> }> } }
+        wake.current = (await nav.wakeLock?.request('screen')) ?? null
+      } catch {
+        /* optional */
+      }
+    }
+    document.addEventListener('visibilitychange', onVisible)
+    return () => document.removeEventListener('visibilitychange', onVisible)
+  }, [])
+
+  function beginRegistration() {
+    if (!regStudent || !consent) return
+    setRegMessage(null)
+    regRef.current = { student: regStudent, samples: [], last: 0 }
+    setRegStatus({ step: 0, hint: '' })
+  }
+
+  async function addStudent() {
+    setRegMessage(null)
+    const res = await fetch('/api/students', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ fullName: newName, rollNo: newRoll, courseId: regCourse }) })
+    const body = await res.json().catch(() => ({}))
+    if (!res.ok) return setRegMessage(body.error ?? 'Could not add the student.')
+    setNewName('')
+    setNewRoll('')
+    await loadRegStudents(regCourse)
+    setRegStudent(body.student.id)
+    setRegMessage(`${body.student.name} was added. Tick the consent box and scan their face.`)
+    if (active && active.course_id === regCourse) setRoster((r) => [...r, { id: body.student.id, name: body.student.name, roll: body.student.roll }])
+  }
+
+  const shownRecords = useMemo<Record<string, Rec>>(() => (active ? records : {}), [active, records])
+  const shownRoster = useMemo<Student[]>(() => (active ? roster : []), [active, roster])
+  const counts = useMemo(() => {
+    const v = Object.values(shownRecords)
+    return { present: v.filter((r) => r.status === 'present').length, late: v.filter((r) => r.status === 'late').length, absent: v.filter((r) => r.status === 'absent').length }
+  }, [shownRecords])
+  const waiting = shownRoster.length - counts.present - counts.late - counts.absent
+  const registering = regStatus !== null
+  const input = 'w-full rounded-lg border border-rule bg-white px-2.5 py-2 text-sm focus:border-brass focus:outline-none'
+
+  return (
+    <div className="grid gap-6 lg:grid-cols-[1.5fr_1fr]">
+      <section aria-label="Camera">
+        <div className="relative overflow-hidden rounded-[14px] border border-rule bg-midnight" style={{ aspectRatio: '4 / 3' }}>
+          <video ref={video} playsInline muted className="absolute inset-0 h-full w-full object-fill" />
+          <canvas ref={overlay} className="absolute inset-0 h-full w-full" />
+          {camera === 'off' && (
+            <div className="absolute inset-0 flex flex-col items-center justify-center gap-4 px-6 text-center text-white/85">
+              <p className="max-w-sm">{error ?? 'Start the classroom screen once. After that it recognises students and runs the class by itself.'}</p>
+              <button onClick={startCamera} className="inline-flex items-center gap-2 rounded-[10px] bg-[#c4a068] px-5 py-3 font-semibold text-midnight hover:bg-[#d2b27d]"><Icon name="camera" size={18} />Start classroom screen</button>
+            </div>
+          )}
+          {camera === 'loading' && <p className="absolute inset-0 flex items-center justify-center bg-black/50 text-white">Loading face recognition…</p>}
+          {camera === 'on' && !active && !registering && <p className="absolute inset-x-0 bottom-0 bg-black/60 px-4 py-3 text-center text-white">No class is running. The next one opens automatically at its start time.</p>}
+          {registering && (
+            <p role="status" className="absolute inset-x-0 bottom-0 bg-black/70 px-4 py-3 text-center font-medium text-white">
+              {regStatus.hint || `${PROMPTS[Math.min(regStatus.step, SAMPLES - 1)]} (${regStatus.step}/${SAMPLES})`}
+            </p>
+          )}
+          {banner && (
+            <div role="status" className="absolute inset-x-0 top-0 px-4 py-4 text-center text-white" style={{ background: banner.color }}>
+              <p className="font-[family-name:var(--font-display)] text-4xl leading-none">{banner.title}</p>
+              <p className="mt-1 text-sm font-medium opacity-90">{banner.sub}</p>
+            </div>
+          )}
+        </div>
+        <div className="mt-3 flex flex-wrap items-center gap-3 text-sm">
+          {camera === 'on' && <button onClick={stopCamera} className="flex items-center gap-2 rounded-lg border border-rule bg-white px-4 py-2 font-semibold hover:border-ink"><Icon name="x" size={16} />Stop</button>}
+          <label className="flex items-center gap-2">
+            <input type="checkbox" checked={requireBlink} disabled={camera === 'on'} onChange={(e) => setRequireBlink(e.target.checked)} />
+            Require a blink (guards against photos)
+          </label>
+          {unknown && !registering && <span className="font-semibold text-[#b42a2a]">Someone was not recognised. Register them on the right.</span>}
+        </div>
+        {error && camera !== 'off' && <p role="alert" className="mt-2 text-sm font-medium text-[#b42a2a]">{error}</p>}
+      </section>
+
+      <section aria-label="Class and registration" className="space-y-5">
+        <div>
+          <h2 className="font-[family-name:var(--font-display)] text-4xl leading-tight">{active ? active.name : 'Waiting for a class'}</h2>
+          <p className="text-sm text-muted">
+            {active ? `${clock(active.starts_at)} to ${clock(active.ends_at)} · ${live ? 'live' : 'connecting'}` : 'Classes open and close by themselves from the timetable.'}
+          </p>
+          {sessions.length > 1 && (
+            <select aria-label="Choose the class" value={activeId ?? ''} onChange={(e) => setActiveId(e.target.value)} className={`${input} mt-2`}>
+              {sessions.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
+            </select>
+          )}
+          {active && (
+            <p className="mt-2 flex flex-wrap gap-x-4 text-sm font-semibold">
+              <span style={{ color: STATUS_COLOR.present }}>Present {counts.present}</span>
+              <span style={{ color: STATUS_COLOR.late }}>Late {counts.late}</span>
+              <span style={{ color: STATUS_COLOR.absent }}>Absent {counts.absent}</span>
+              <span className="text-muted">Waiting {waiting}</span>
+            </p>
+          )}
+          {active && (
+            <ul className="mt-3 max-h-64 divide-y divide-rule overflow-y-auto border-y border-rule">
+              {shownRoster.map((s) => {
+                const r = shownRecords[s.id]
+                return (
+                  <li key={s.id} className="flex items-center justify-between gap-3 py-2 text-sm">
+                    <span className="font-semibold">{s.name}</span>
+                    {r ? (
+                      <span className="flex items-center gap-1.5 font-medium capitalize" style={{ color: STATUS_COLOR[r.status] }}><Icon name={STATUS_ICON[r.status]} size={15} />{r.status}{r.status !== 'absent' && ` ${clock(r.marked_at)}`}</span>
+                    ) : (
+                      <span className="text-muted">Not yet</span>
+                    )}
+                  </li>
+                )
+              })}
+            </ul>
+          )}
+        </div>
+
+        <div className="card space-y-3 p-4">
+          <h3 className="flex items-center gap-2 font-[family-name:var(--font-display)] text-2xl"><Icon name="scan" size={18} className="text-brass" />Register a student</h3>
+          <p className="text-sm text-muted">Done once. After this the camera recognises them automatically.</p>
+          <label className="block text-sm font-medium">Course
+            <select className={`${input} mt-1`} value={regCourse} onChange={(e) => { setRegCourse(e.target.value); setRegStudent('') }}>
+              {courses.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+            </select>
+          </label>
+          <label className="block text-sm font-medium">Student
+            <select className={`${input} mt-1`} value={regStudent} onChange={(e) => setRegStudent(e.target.value)}>
+              <option value="">Choose a student…</option>
+              {regStudents.map((s) => <option key={s.id} value={s.id}>{s.name}{s.roll ? ` (${s.roll})` : ''}{s.face ? ' · registered' : ''}</option>)}
+            </select>
+          </label>
+          <label className="flex items-start gap-2 text-sm">
+            <input type="checkbox" className="mt-1" checked={consent} onChange={(e) => setConsent(e.target.checked)} />
+            <span>The student agrees to have their face turned into numbers for attendance. No photo is saved.</span>
+          </label>
+          <button disabled={camera !== 'on' || !regStudent || !consent || registering} onClick={beginRegistration} className="btn-primary px-4 py-2 text-sm">
+            <Icon name="scan" size={16} />{registering ? 'Scanning…' : 'Scan face'}
+          </button>
+          {camera !== 'on' && <p className="text-xs text-muted">Start the classroom screen first.</p>}
+          <details className="text-sm">
+            <summary className="cursor-pointer font-semibold">Student not on the list? Add them</summary>
+            <div className="mt-2 grid gap-2">
+              <input className={input} placeholder="Full name" value={newName} onChange={(e) => setNewName(e.target.value)} />
+              <input className={input} placeholder="Roll number, e.g. 24MDB-CS612" value={newRoll} onChange={(e) => setNewRoll(e.target.value)} />
+              <button disabled={!newName || !newRoll || !regCourse} onClick={addStudent} className="flex items-center justify-center gap-2 rounded-lg border border-ink px-3 py-2 font-semibold hover:bg-ink hover:text-white disabled:opacity-40"><Icon name="plus" size={15} />Add to this course</button>
+            </div>
+          </details>
+          {regMessage && <p role="status" className="text-sm font-medium">{regMessage}</p>}
+        </div>
+      </section>
+    </div>
+  )
+}

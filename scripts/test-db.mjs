@@ -76,6 +76,33 @@ try {
   assert.ok((await student.from('attendance').update({ status: 'present' }).eq('session_id', sessionId)).data === null); ok('student update attempt has no effect')
   const row = await db.query("select status from public.attendance where session_id = $1 and student_id = $2", [sessionId, ids['student04@attendance.demo']])
   assert.equal(row.rows[0].status, 'absent'); ok('absent stays absent')
+  // ---- phase 2: timetable, hands-free classes
+  const local = new Date(Date.now() + 5 * 3600000) // Asia/Karachi is UTC+5
+  const dow = local.getUTCDay()
+  const startLocal = new Date(local.getTime() - 5 * 60000) // started 5 minutes ago
+  const hhmm = `${String(startLocal.getUTCHours()).padStart(2, '0')}:${String(startLocal.getUTCMinutes()).padStart(2, '0')}:00`
+  const { rows: dbs } = await db.query("select id from public.courses where code = 'DBS-302'")
+  const dbsId = dbs[0].id
+  await db.query('delete from public.class_sessions where course_id = $1 and auto', [dbsId])
+  const slot = (await db.query('insert into public.course_slots(course_id, weekday, start_time, minutes) values ($1,$2,$3,60) returning id', [dbsId, dow, hhmm])).rows[0].id
+  try {
+    assert.ok((await anonymous.rpc('sync_sessions')).error); ok('anonymous cannot sync the timetable')
+    const first = await teacher.rpc('sync_sessions')
+    assert.equal(first.data, 1); ok('class opens by itself when its slot is running')
+    const again = await teacher.rpc('sync_sessions')
+    assert.equal(again.data, 0); ok('syncing again does not open a second class')
+    const auto = await db.query('select id, status, auto from public.class_sessions where slot_id = $1', [slot])
+    assert.equal(auto.rows.length, 1); assert.equal(auto.rows[0].status, 'open'); assert.equal(auto.rows[0].auto, true); ok('exactly one automatic open class')
+    assert.ok((await student.from('course_slots').insert({ course_id: dbsId, weekday: 1, start_time: '10:00', minutes: 60 })).error); ok('student cannot add timetable slots')
+    // end the class in the past: the next sync closes it and marks everyone absent
+    await db.query("update public.class_sessions set ends_at = now() - interval '1 minute' where slot_id = $1", [slot])
+    await teacher.rpc('sync_sessions')
+    const closedNow = await db.query("select s.status, (select count(*)::int from public.attendance a where a.session_id = s.id and a.status = 'absent') as absent from public.class_sessions s where s.slot_id = $1", [slot])
+    assert.equal(closedNow.rows[0].status, 'closed'); assert.equal(closedNow.rows[0].absent, 10); ok('finished class closes by itself and marks all 10 absent')
+  } finally {
+    await db.query('delete from public.class_sessions where slot_id = $1', [slot])
+    await db.query('delete from public.course_slots where id = $1', [slot])
+  }
   console.log('\nall database checks passed')
 } finally {
   if (sessionId) await db.query('delete from public.class_sessions where id = $1', [sessionId])

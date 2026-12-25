@@ -48,6 +48,10 @@ for (const [code, name] of courses) {
   const courseId = rows[0].id
   for (const sid of studentIds) await db.query('insert into public.enrollments(course_id, student_id) values ($1,$2) on conflict do nothing', [courseId, sid])
 
+  const slots = code === 'WEB-301' ? [[1, '09:00', 60], [3, '09:00', 60], [5, '09:00', 60]] : [[2, '11:00', 90], [4, '11:00', 90]]
+  const { rows: haveSlots } = await db.query('select count(*)::int as n from public.course_slots where course_id = $1', [courseId])
+  if (haveSlots[0].n === 0) for (const [d, t, m] of slots) await db.query('insert into public.course_slots(course_id, weekday, start_time, minutes) values ($1,$2,$3,$4)', [courseId, d, t, m])
+
   const { rows: old } = await db.query("select count(*)::int as n from public.class_sessions where course_id = $1 and ends_at < now() - interval '1 day'", [courseId])
   if (old[0].n >= 5) continue
   let made = 0

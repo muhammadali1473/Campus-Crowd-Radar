@@ -26,6 +26,7 @@ async function Classes(): Promise<React.ReactNode> {
       <div>
         <h1 className="font-[family-name:var(--font-display)] text-6xl leading-none">My classes</h1>
         <p className="mt-2 text-muted">Open a class and each student is marked present as they face the camera.</p>
+        <Link href="/teacher/kiosk" className="btn-primary mt-4 px-4 py-2.5 text-sm"><Icon name="camera" size={16} />Open the classroom screen</Link>
       </div>
       {(courses ?? []).length === 0 && <p className="text-muted">No courses assigned to you yet. Ask the department admin.</p>}
       <div className="grid gap-4 sm:grid-cols-2">

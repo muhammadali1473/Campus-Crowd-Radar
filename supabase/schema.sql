@@ -241,3 +241,57 @@ begin
 end $$;
 revoke execute on function public.enrolled_faces() from public, anon;
 grant execute on function public.enrolled_faces() to authenticated;
+
+-- ---------------------------------------------------------------------------
+-- Phase 2: weekly timetable and hands-free classes
+-- ---------------------------------------------------------------------------
+create table if not exists public.course_slots (
+  id uuid primary key default gen_random_uuid(),
+  course_id uuid not null references public.courses(id) on delete cascade,
+  weekday int not null check (weekday between 0 and 6), -- 0 = Sunday
+  start_time time not null,
+  minutes int not null default 60 check (minutes between 10 and 300)
+);
+create index if not exists course_slots_course_idx on public.course_slots(course_id);
+alter table public.course_slots enable row level security;
+drop policy if exists "slots read" on public.course_slots;
+create policy "slots read" on public.course_slots for select using (public.is_admin() or public.teaches(course_id));
+drop policy if exists "slots admin write" on public.course_slots;
+create policy "slots admin write" on public.course_slots for all using (public.is_admin()) with check (public.is_admin());
+
+alter table public.class_sessions add column if not exists slot_id uuid references public.course_slots(id) on delete set null;
+alter table public.class_sessions add column if not exists auto boolean not null default false;
+alter table public.class_sessions add column if not exists day date;
+create unique index if not exists class_sessions_slot_day_key on public.class_sessions(slot_id, day) where slot_id is not null;
+
+create unique index if not exists profiles_roll_no_key on public.profiles(roll_no) where roll_no is not null;
+
+-- Called by the classroom screen every minute. Closes finished classes (absent for the rest) and opens
+-- the class whose timetable slot is running now (from 10 minutes before the start). Only for courses the caller teaches.
+create or replace function public.sync_sessions() returns int
+language plpgsql security definer set search_path = public as $$
+declare
+  r record; n int := 0;
+  local_now timestamp := now() at time zone 'Asia/Karachi';
+  v_day date := (now() at time zone 'Asia/Karachi')::date;
+  v_start timestamptz;
+begin
+  if auth.uid() is null then raise exception 'not allowed'; end if;
+  perform public.close_overdue_sessions();
+  for r in
+    select s.id, s.course_id, s.start_time, s.minutes
+    from public.course_slots s join public.courses c on c.id = s.course_id
+    where s.weekday = extract(dow from local_now)::int and (public.is_admin() or c.teacher_id = auth.uid())
+  loop
+    v_start := (v_day + r.start_time) at time zone 'Asia/Karachi';
+    if now() >= v_start - interval '10 minutes' and now() < v_start + make_interval(mins => r.minutes) then
+      insert into public.class_sessions(course_id, starts_at, ends_at, slot_id, auto, day)
+      values (r.course_id, v_start, v_start + make_interval(mins => r.minutes), r.id, true, v_day)
+      on conflict (slot_id, day) where slot_id is not null do nothing;
+      if found then n := n + 1; end if;
+    end if;
+  end loop;
+  return n;
+end $$;
+revoke execute on function public.sync_sessions() from public, anon;
+grant execute on function public.sync_sessions() to authenticated;
