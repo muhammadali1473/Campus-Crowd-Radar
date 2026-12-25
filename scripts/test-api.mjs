@@ -27,7 +27,7 @@ await db.connect()
 const id = async (email) => (await db.query('select id from auth.users where email = $1', [email])).rows[0].id
 const s1 = await id('student01@attendance.demo'), s2 = await id('student02@attendance.demo')
 const stranger = (await db.query("select p.id from public.profiles p where p.role = 'student' and not exists (select 1 from public.enrollments e where e.student_id = p.id) limit 1")).rows[0]?.id
-const { rows: web } = await db.query("select id from public.courses where code = 'WEB-301'")
+const { rows: web } = await db.query("select id from public.courses where code = 'WD'")
 const teacher = await cookieFor('teacher@attendance.demo')
 const student = await cookieFor('student03@attendance.demo')
 const rnd = (seed) => { let s = seed; return () => (s = (s * 16807) % 2147483647) / 2147483647 }

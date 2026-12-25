@@ -24,7 +24,7 @@ const other = await login('student02@attendance.demo')
 const anonymous = createClient(url, anon, { auth: { persistSession: false } })
 const ok = (name) => console.log('ok  ', name)
 
-const { data: courses } = await teacher.from('courses').select('id,code').eq('code', 'WEB-301')
+const { data: courses } = await teacher.from('courses').select('id,code').eq('code', 'WD')
 const courseId = courses[0].id
 const ids = Object.fromEntries((await db.query("select email, id from auth.users where email like '%@attendance.demo'")).rows.map((r) => [r.email, r.id]))
 let sessionId
@@ -81,7 +81,7 @@ try {
   const dow = local.getUTCDay()
   const startLocal = new Date(local.getTime() - 5 * 60000) // started 5 minutes ago
   const hhmm = `${String(startLocal.getUTCHours()).padStart(2, '0')}:${String(startLocal.getUTCMinutes()).padStart(2, '0')}:00`
-  const { rows: dbs } = await db.query("select id from public.courses where code = 'DBS-302'")
+  const { rows: dbs } = await db.query("select id from public.courses where code = 'IS'")
   const dbsId = dbs[0].id
   await db.query('delete from public.class_sessions where course_id = $1 and auto', [dbsId])
   const slot = (await db.query('insert into public.course_slots(course_id, weekday, start_time, minutes) values ($1,$2,$3,60) returning id', [dbsId, dow, hhmm])).rows[0].id

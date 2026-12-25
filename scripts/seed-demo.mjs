@@ -39,7 +39,18 @@ for (let i = 0; i < students.length; i++) {
   studentIds.push(id)
 }
 
-const courses = [['WEB-301', 'Web Design'], ['DBS-302', 'Database Systems']]
+// code, name, timetable [weekday, 'HH:MM', minutes]. Codes and times are placeholders; edit them in the admin page.
+const COURSES = [
+  ['IS', 'Information Security', [[1, '09:00', 60], [3, '09:00', 60]]],
+  ['WD', 'Web Design', [[2, '09:00', 60], [4, '09:00', 60]]],
+  ['WL', 'Web Lab', [[5, '09:00', 180]]],
+  ['ISL', 'Information Security Lab', [[1, '11:00', 180]]],
+  ['PAI', 'Programming for AI', [[2, '11:00', 60], [4, '11:00', 60]]],
+  ['PAIL', 'Programming for AI Lab', [[3, '11:00', 180]]],
+  ['ML', 'Machine Learning (Theory)', [[1, '14:00', 60], [3, '14:00', 60]]],
+  ['MLL', 'ML Lab', [[4, '14:00', 180]]],
+]
+const courses = COURSES.map(([code, name]) => [code, name])
 for (const [code, name] of courses) {
   const { rows } = await db.query(
     'insert into public.courses(code, name, teacher_id) values ($1,$2,$3) on conflict (code) do update set name = excluded.name, teacher_id = excluded.teacher_id returning id',
@@ -48,7 +59,7 @@ for (const [code, name] of courses) {
   const courseId = rows[0].id
   for (const sid of studentIds) await db.query('insert into public.enrollments(course_id, student_id) values ($1,$2) on conflict do nothing', [courseId, sid])
 
-  const slots = code === 'WEB-301' ? [[1, '09:00', 60], [3, '09:00', 60], [5, '09:00', 60]] : [[2, '11:00', 90], [4, '11:00', 90]]
+  const slots = COURSES.find((c) => c[0] === code)[2]
   const { rows: haveSlots } = await db.query('select count(*)::int as n from public.course_slots where course_id = $1', [courseId])
   if (haveSlots[0].n === 0) for (const [d, t, m] of slots) await db.query('insert into public.course_slots(course_id, weekday, start_time, minutes) values ($1,$2,$3,$4)', [courseId, d, t, m])
 
@@ -58,7 +69,7 @@ for (const [code, name] of courses) {
   for (let back = 1; made < 12 && back < 60; back++) {
     const day = new Date(Date.now() - back * 86400000)
     if ([0, 6].includes(day.getUTCDay())) continue
-    day.setUTCHours(code === 'WEB-301' ? 4 : 6, 0, 0, 0) // 9am / 11am Pakistan time
+    day.setUTCHours([4, 6, 9][COURSES.findIndex((c) => c[0] === code) % 3], 0, 0, 0) // 9am / 11am / 2pm Pakistan time
     const end = new Date(day.getTime() + 3600000)
     const s = await db.query("insert into public.class_sessions(course_id, starts_at, ends_at, status, closed_at) values ($1,$2,$3,'closed',$3) returning id", [courseId, day, end])
     for (let i = 0; i < studentIds.length; i++) {
