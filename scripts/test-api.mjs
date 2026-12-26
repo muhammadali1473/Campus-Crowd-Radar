@@ -164,10 +164,10 @@ try {
   signedUp = (await db.query('select id from auth.users where email = $1', [newEmail])).rows[0].id
   assert.equal((await db.query('select role from public.profiles where id = $1', [signedUp])).rows[0].role, 'teacher'); ok('the new account is a teacher')
   assert.equal((await post('/api/signup', null, { email: newEmail, password: 'secret123', fullName: 'Signup Tester' })).status, 400); ok('the same email cannot sign up twice')
-  const fresh = createClient(url, anon, { auth: { persistSession: false } })
-  assert.ifError((await fresh.auth.signInWithPassword({ email: newEmail, password: 'secret123' })).error); ok('the new teacher can sign in straight away')
-  assert.equal(((await fresh.from('courses').select('id')).data ?? []).length, 0); ok('a new teacher sees no courses until the administrator assigns one')
-  assert.equal(((await fresh.from('profiles').select('id').neq('id', signedUp)).data ?? []).length, 0); ok('a new teacher sees no other people')
+  const newTeacher = createClient(url, anon, { auth: { persistSession: false } })
+  assert.ifError((await newTeacher.auth.signInWithPassword({ email: newEmail, password: 'secret123' })).error); ok('the new teacher can sign in straight away')
+  assert.equal(((await newTeacher.from('courses').select('id')).data ?? []).length, 0); ok('a new teacher sees no courses until the administrator assigns one')
+  assert.equal(((await newTeacher.from('profiles').select('id').neq('id', signedUp)).data ?? []).length, 0); ok('a new teacher sees no other people')
   console.log('\nall api checks passed')
 } finally {
   await db.query('delete from public.face_templates where student_id = any($1)', [[s1, s2]])
