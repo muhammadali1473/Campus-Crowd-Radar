@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useRouter } from 'next/navigation'
+import Link from 'next/link'
 import { createClient } from '@/lib/supabase/client'
 import { detectFaces, loadFaceApi, openCamera } from '@/lib/face'
 import { bestMatch, eyeAspectRatio, Verifier, type GalleryEntry } from '@/lib/match'
@@ -43,6 +44,8 @@ export default function Kiosk({ sessionId, courseId, courseName, startsAt, close
   const [live, setLive] = useState(false)
   const [focusId, setFocusId] = useState<string | null>(null)
   const focusRef = useRef<string | null>(null)
+  const [unknown, setUnknown] = useState(false)
+  const unknownRef = useRef(false)
   const bannerTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
 
   const setRec = useCallback((id: string, rec: Rec) => {
@@ -74,6 +77,8 @@ export default function Kiosk({ sessionId, courseId, courseName, startsAt, close
     running.current = false
     focusRef.current = null
     setFocusId(null)
+    unknownRef.current = false
+    setUnknown(false)
     stream.current?.getTracks().forEach((t) => t.stop())
     stream.current = null
     setCamera('off')
@@ -122,8 +127,10 @@ export default function Kiosk({ sessionId, courseId, courseName, startsAt, close
         }
         const now = Date.now()
         let seen: string | null = null
+        let sawUnknown = false
         for (const face of faces) {
           const m = bestMatch(face.descriptor, gallery.current)
+          if (!m) sawUnknown = true
           let color = '#b42a2a'
           let label = 'Need to register first'
           if (m) {
@@ -153,6 +160,10 @@ export default function Kiosk({ sessionId, courseId, courseName, startsAt, close
             ctx.fillStyle = '#fff'
             ctx.fillText(label, lx + 6, Math.max(22, b.y - 8))
           }
+        }
+        if (sawUnknown !== unknownRef.current) {
+          unknownRef.current = sawUnknown
+          setUnknown(sawUnknown)
         }
         if (seen !== focusRef.current) {
           focusRef.current = seen
@@ -232,6 +243,13 @@ export default function Kiosk({ sessionId, courseId, courseName, startsAt, close
           <span style={{ color: STATUS_COLOR.absent }}>Absent {counts.absent}</span>
           {!closed && <span className="text-muted">Waiting {waiting}</span>}
         </p>
+        {!closed && (unknown || students.length === 0) && (
+          <div role="status" className="mt-3 rounded-xl border border-[#c98a0b] bg-white p-4 text-sm">
+            <p className="font-semibold">{students.length === 0 ? 'No students on this course yet.' : 'This face is not registered yet.'}</p>
+            <p className="mt-1 text-muted">Add the student and register their face on the classroom screen. It takes about 15 seconds, then they are marked automatically.</p>
+            <Link href="/teacher/kiosk" className="btn-primary btn-sm mt-3">Register a student</Link>
+          </div>
+        )}
         <ul className="mt-3 divide-y divide-rule border-y border-rule">
           {students.map((s) => {
             const r = records[s.id]
