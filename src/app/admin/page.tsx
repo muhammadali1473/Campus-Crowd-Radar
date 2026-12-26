@@ -6,6 +6,7 @@ import { getViewer, HOME } from '@/lib/roles'
 import { Icon, type IconName } from '@/components/Icon'
 import AdminPanel, { type AdminCourse, type AdminUser } from '@/components/AdminPanel'
 import SectionNav from '@/components/SectionNav'
+import PageSkeleton from '@/components/PageSkeleton'
 
 async function Dashboard(): Promise<React.ReactNode> {
   await connection()
@@ -57,7 +58,7 @@ export default function AdminPage() {
         <h1 className="font-[family-name:var(--font-display)] text-4xl leading-tight sm:text-5xl">Administration</h1>
         <div className="mt-3"><SectionNav admin /></div>
       </div>
-      <Suspense fallback={<p className="mx-auto max-w-6xl px-4 text-muted">Loading…</p>}>
+      <Suspense fallback={<div className="mx-auto w-full max-w-6xl px-4"><PageSkeleton /></div>}>
         <Dashboard />
       </Suspense>
     </main>

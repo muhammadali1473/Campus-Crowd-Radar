@@ -5,6 +5,7 @@ import { redirect } from 'next/navigation'
 import { getViewer, HOME } from '@/lib/roles'
 import AutoKiosk from '@/components/AutoKiosk'
 import { getSettings } from '@/lib/settings'
+import PageSkeleton from '@/components/PageSkeleton'
 
 async function Guard(): Promise<React.ReactNode> {
   await connection()
@@ -20,7 +21,7 @@ export default function KioskPage() {
     <main className="mx-auto w-full max-w-6xl flex-1 px-4 pb-16">
       <Link href="/teacher" className="btn-link">Back to my classes</Link>
       <h1 className="mb-4 mt-3 font-[family-name:var(--font-display)] text-4xl leading-tight sm:text-5xl">Classroom screen</h1>
-      <Suspense fallback={<p className="text-muted">Loading…</p>}>
+      <Suspense fallback={<PageSkeleton />}>
         <Guard />
       </Suspense>
     </main>

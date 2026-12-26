@@ -9,6 +9,7 @@ import { KIND_LABEL } from '@/lib/settings'
 import StartClassButton from '@/components/StartClassButton'
 import { Icon } from '@/components/Icon'
 import SectionNav from '@/components/SectionNav'
+import PageSkeleton from '@/components/PageSkeleton'
 
 async function Classes(): Promise<React.ReactNode> {
   await connection()
@@ -71,7 +72,7 @@ async function Classes(): Promise<React.ReactNode> {
 export default function TeacherPage() {
   return (
     <main className="flex-1">
-      <Suspense fallback={<p className="mx-auto max-w-6xl px-4 text-muted">Loading…</p>}>
+      <Suspense fallback={<div className="mx-auto w-full max-w-6xl px-4"><PageSkeleton /></div>}>
         <Classes />
       </Suspense>
     </main>

@@ -8,6 +8,7 @@ import { getViewer, HOME } from '@/lib/roles'
 import { clockSec, dayKey, longDate, STATUS_COLOR, tally, type Status } from '@/lib/stats'
 import { Icon, STATUS_ICON } from '@/components/Icon'
 import SectionNav from '@/components/SectionNav'
+import PageSkeleton from '@/components/PageSkeleton'
 
 type A = { status: Status; marked_at: string; method: string; class_sessions: { starts_at: string; status: string; courses: { id: string; code: string; name: string } } }
 
@@ -128,7 +129,7 @@ export default function StudentHistoryPage(props: { params: Promise<{ id: string
     <main className="mx-auto w-full max-w-6xl flex-1 px-4 pb-16">
       <SectionNav />
       <div className="mt-5">
-        <Suspense fallback={<p className="text-muted">Loading…</p>}>
+        <Suspense fallback={<PageSkeleton />}>
           <History params={props.params} />
         </Suspense>
       </div>

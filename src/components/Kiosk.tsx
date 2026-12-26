@@ -41,6 +41,8 @@ export default function Kiosk({ sessionId, courseId, courseName, startsAt, close
   const [banner, setBanner] = useState<{ text: string; color: string } | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [live, setLive] = useState(false)
+  const [focusId, setFocusId] = useState<string | null>(null)
+  const focusRef = useRef<string | null>(null)
   const bannerTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
 
   const setRec = useCallback((id: string, rec: Rec) => {
@@ -70,6 +72,8 @@ export default function Kiosk({ sessionId, courseId, courseName, startsAt, close
 
   const stopCamera = useCallback(() => {
     running.current = false
+    focusRef.current = null
+    setFocusId(null)
     stream.current?.getTracks().forEach((t) => t.stop())
     stream.current = null
     setCamera('off')
@@ -117,20 +121,24 @@ export default function Kiosk({ sessionId, courseId, courseName, startsAt, close
           ctx.font = '600 22px sans-serif'
         }
         const now = Date.now()
+        let seen: string | null = null
         for (const face of faces) {
           const m = bestMatch(face.descriptor, gallery.current)
           let color = '#b42a2a'
-          let label = 'Not recognised'
+          let label = 'Need to register first'
           if (m) {
             const done = recordsRef.current[m.id]
+            const roll = students.find((x) => x.id === m.id)?.roll
+            const who = roll ? `${m.name} · ${roll}` : m.name
             if (done && done.status !== 'absent') {
               color = '#0f8a63'
-              label = `${m.name} ✓`
+              label = `${who} ✓ ${done.status}`
             } else {
               const ear = (eyeAspectRatio(face.landmarks.getLeftEye()) + eyeAspectRatio(face.landmarks.getRightEye())) / 2
               const r = verifier.current.update(m.id, ear, now)
               color = '#c98a0b'
-              label = r.hits < 3 ? m.name : r.ok ? m.name : `${m.name}: blink`
+              seen = m.id
+              label = r.hits < 3 ? who : r.ok ? who : `${who}: blink to mark present`
               if (r.ok) void mark(m.id, m.name, m.distance)
             }
           }
@@ -144,6 +152,10 @@ export default function Kiosk({ sessionId, courseId, courseName, startsAt, close
             ctx.fillStyle = '#fff'
             ctx.fillText(label, b.x + 6, Math.max(22, b.y - 8))
           }
+        }
+        if (seen !== focusRef.current) {
+          focusRef.current = seen
+          setFocusId(seen)
         }
         if (running.current) setTimeout(loop, 150)
       }
@@ -223,7 +235,7 @@ export default function Kiosk({ sessionId, courseId, courseName, startsAt, close
           {students.map((s) => {
             const r = records[s.id]
             return (
-              <li key={s.id} className="flex items-center justify-between gap-3 py-2">
+              <li key={s.id} className={`flex items-center justify-between gap-3 px-2 py-2.5 transition-colors ${focusId === s.id && !r ? 'bg-[#fdf3dc]' : ''}`}>
                 <div>
                   <p className="font-semibold leading-tight">{s.name}</p>
                   <p className="text-xs text-muted">{s.roll ?? ''}</p>
@@ -232,7 +244,11 @@ export default function Kiosk({ sessionId, courseId, courseName, startsAt, close
                   {r ? (
                     <span className="flex items-center gap-1.5 font-medium capitalize" style={{ color: STATUS_COLOR[r.status] }}><Icon name={STATUS_ICON[r.status]} size={15} />{r.status}{r.status !== 'absent' && ` ${clock(r.marked_at)}`}{r.method === 'manual' && ' (by hand)'}</span>
                   ) : (
-                    <span className="text-muted">Not yet</span>
+                    focusId === s.id ? (
+                      <span className="flex items-center gap-1.5 font-semibold text-[#8a5a00]"><Icon name="scan" size={15} />{requireBlink ? 'Blink to mark' : 'Marking…'}</span>
+                    ) : (
+                      <span className="flex items-center gap-1.5 text-muted"><Icon name="scan" size={15} />Not yet</span>
+                    )
                   )}
                   <select aria-label={`Mark ${s.name} by hand`} value="" onChange={(e) => e.target.value && manual(s.id, e.target.value as Status)} className="card px-1 py-1 text-xs">
                     <option value="">Edit</option>

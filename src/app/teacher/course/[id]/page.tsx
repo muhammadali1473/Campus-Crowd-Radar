@@ -7,6 +7,7 @@ import { getSettings } from '@/lib/settings'
 import { getViewer, HOME } from '@/lib/roles'
 import { Icon } from '@/components/Icon'
 import { shortDate, STATUS_COLOR, tally, type Status } from '@/lib/stats'
+import PageSkeleton from '@/components/PageSkeleton'
 
 const MARK: Record<Status, string> = { present: 'P', late: 'L', absent: 'A' }
 
@@ -90,7 +91,7 @@ export default function CoursePage(props: { params: Promise<{ id: string }> }) {
     <main className="mx-auto w-full max-w-6xl flex-1 px-4 pb-16">
       <Link href="/teacher" className="text-sm font-semibold underline">Back to my classes</Link>
       <div className="mt-3">
-        <Suspense fallback={<p className="text-muted">Loading…</p>}>
+        <Suspense fallback={<PageSkeleton />}>
           <Report params={props.params} />
         </Suspense>
       </div>

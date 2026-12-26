@@ -373,7 +373,7 @@ export default function AutoKiosk({ defaultBlink = true }: { defaultBlink?: bool
           for (const face of faces) {
             const m = bestMatch(face.descriptor, gallery.current)
             let color = '#b42a2a'
-            let label = 'Not recognised'
+            let label = 'Need to register first'
             if (!m) sawUnknown = true
             else {
               const st = rosterRef.current.find((x) => x.id === m.id)

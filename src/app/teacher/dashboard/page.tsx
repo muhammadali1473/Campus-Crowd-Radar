@@ -8,6 +8,7 @@ import { clockSec, isDayKey, longDate, shiftDay, STATUS_COLOR, todayKey, type St
 import { dayRange } from '@/lib/stats'
 import { Icon } from '@/components/Icon'
 import SectionNav from '@/components/SectionNav'
+import PageSkeleton from '@/components/PageSkeleton'
 
 type SP = { date?: string; course?: string; q?: string; status?: string }
 type Shown = Status | 'waiting'
@@ -157,7 +158,7 @@ export default function DashboardPage(props: { searchParams: Promise<SP> }) {
     <main className="mx-auto w-full max-w-6xl flex-1 px-4 pb-16">
       <SectionNav />
       <div className="mt-5">
-        <Suspense fallback={<p className="text-muted">Loading…</p>}>
+        <Suspense fallback={<PageSkeleton />}>
           <Day searchParams={props.searchParams} />
         </Suspense>
       </div>

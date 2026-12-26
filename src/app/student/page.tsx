@@ -9,6 +9,7 @@ import DeleteFaceButton from '@/components/DeleteFaceButton'
 import { STUDENT_PORTAL } from '@/lib/features'
 import { Icon } from '@/components/Icon'
 import { STATUS_ICON } from '@/components/Icon'
+import PageSkeleton from '@/components/PageSkeleton'
 
 type Row = { status: Status; marked_at: string; class_sessions: { course_id: string; starts_at: string; status: string } }
 
@@ -109,7 +110,7 @@ async function Dashboard(): Promise<React.ReactNode> {
 export default function StudentPage() {
   return (
     <main className="flex-1">
-      <Suspense fallback={<p className="mx-auto max-w-6xl px-4 text-muted">Loading…</p>}>
+      <Suspense fallback={<div className="mx-auto w-full max-w-6xl px-4"><PageSkeleton /></div>}>
         <Dashboard />
       </Suspense>
     </main>

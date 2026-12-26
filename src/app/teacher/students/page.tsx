@@ -8,6 +8,7 @@ import { getViewer, HOME } from '@/lib/roles'
 import { tally, type Status } from '@/lib/stats'
 import { Icon } from '@/components/Icon'
 import SectionNav from '@/components/SectionNav'
+import PageSkeleton from '@/components/PageSkeleton'
 
 type SP = { q?: string }
 
@@ -88,7 +89,7 @@ export default function StudentsPage(props: { searchParams: Promise<SP> }) {
     <main className="mx-auto w-full max-w-6xl flex-1 px-4 pb-16">
       <SectionNav />
       <div className="mt-5">
-        <Suspense fallback={<p className="text-muted">Loading…</p>}>
+        <Suspense fallback={<PageSkeleton />}>
           <Students searchParams={props.searchParams} />
         </Suspense>
       </div>

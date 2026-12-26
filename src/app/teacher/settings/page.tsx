@@ -7,6 +7,7 @@ import { getSettings } from '@/lib/settings'
 import { MATCH_THRESHOLD, DUPLICATE_THRESHOLD, FRAMES_NEEDED } from '@/lib/match'
 import SettingsForm from '@/components/SettingsForm'
 import SectionNav from '@/components/SectionNav'
+import PageSkeleton from '@/components/PageSkeleton'
 
 async function Settings(): Promise<React.ReactNode> {
   await connection()
@@ -90,7 +91,7 @@ export default function SettingsPage() {
     <main className="mx-auto w-full max-w-6xl flex-1 px-4 pb-16">
       <SectionNav />
       <div className="mt-5">
-        <Suspense fallback={<p className="text-muted">Loading…</p>}>
+        <Suspense fallback={<PageSkeleton />}>
           <Settings />
         </Suspense>
       </div>
