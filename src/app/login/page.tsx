@@ -19,12 +19,14 @@ function LoginForm() {
   const [showPassword, setShowPassword] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [loading, setLoading] = useState(false)
+  const [stage, setStage] = useState('')
 
   async function submit(e: React.FormEvent) {
     e.preventDefault()
     setLoading(true)
     setError(null)
     if (mode === 'signup') {
+      setStage('Creating your account…')
       const res = await fetch('/api/signup', {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
@@ -36,12 +38,14 @@ function LoginForm() {
         return
       }
     }
+    setStage(mode === 'signup' ? 'Signing you in…' : 'Signing in…')
     const { error: err } = await createClient().auth.signInWithPassword({ email, password })
     if (err) {
       setError(err.message)
       setLoading(false)
       return
     }
+    setStage('Opening your classes…')
     const next = params.get('next')
     router.push(next && next.startsWith('/') && !next.startsWith('//') ? next : '/')
     router.refresh()
@@ -77,7 +81,7 @@ function LoginForm() {
         </label>
         {error && <p role="alert" className="text-sm font-medium text-[#b42a2a]">{error}</p>}
         <button disabled={loading} className="btn-primary btn-lg btn-block">
-          {loading ? 'Please wait' : mode === 'signin' ? 'Sign in' : 'Create account'}
+          {loading ? stage || 'Please wait' : mode === 'signin' ? 'Sign in' : 'Create account'}
           {!loading && <Icon name="arrow" size={16} />}
         </button>
         {CAN_SIGN_UP && (
@@ -85,7 +89,7 @@ function LoginForm() {
             {mode === 'signin' ? 'New teacher? Create an account' : 'Already have an account? Sign in'}
           </button>
         )}
-        <p className="text-center text-xs text-muted">{mode === 'signup' ? 'After you sign up, the department administrator assigns your courses.' : 'New teachers can create an account. The administrator then assigns their courses.'}</p>
+        <p className="text-center text-xs text-muted">{mode === 'signup' ? 'After you sign up, you can create your own courses and register your students.' : 'New teachers can create an account and add their own courses.'}</p>
         <Link href="/" className="block text-center text-sm text-muted hover:text-ink">Back to home</Link>
       </form>
     </div>
