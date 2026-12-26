@@ -33,7 +33,7 @@ const student = await cookieFor('student03@attendance.demo')
 const rnd = (seed) => { let s = seed; return () => (s = (s * 16807) % 2147483647) / 2147483647 }
 const faceVec = (seed) => { const r = rnd(seed); return Array.from({ length: 128 }, () => r() - 0.5) }
 const mine = [faceVec(101), faceVec(101), faceVec(101), faceVec(101), faceVec(101)]
-let createdUser, walkIn
+let createdUser, walkIn, signedUp
 
 try {
   assert.equal((await post('/api/faces/register', null, { studentId: s1, descriptors: mine, consent: true })).status, 403); ok('anonymous cannot register a face')
@@ -154,10 +154,25 @@ try {
   assert.equal((await send('DELETE', `/api/students/${gone.body.student.id}`, teacher)).status, 200); ok('a teacher deletes a student from their own course')
   assert.equal((await db.query('select 1 from public.profiles where id = $1', [gone.body.student.id])).rowCount, 0); ok('the deleted student is gone from the database')
   if (stranger) { assert.equal((await send('DELETE', `/api/students/${stranger}`, teacher)).status, 403); ok('a teacher cannot delete a student from another course') }
+  // ---- teacher sign-up
+  const newEmail = `signup-test-${Date.now()}@attendance.demo`
+  assert.equal((await post('/api/signup', null, { email: 'not-an-email', password: 'secret123', fullName: 'Sign Up' })).status, 400); ok('sign-up needs a valid email')
+  assert.equal((await post('/api/signup', null, { email: newEmail, password: '123', fullName: 'Sign Up' })).status, 400); ok('sign-up needs a password of 6+ characters')
+  assert.equal((await post('/api/signup', null, { email: newEmail, password: 'secret123', fullName: '' })).status, 400); ok('sign-up needs a name')
+  const su = await post('/api/signup', null, { email: newEmail, password: 'secret123', fullName: 'Signup Tester' })
+  assert.equal(su.status, 200, JSON.stringify(su.body)); ok('a new teacher can create an account')
+  signedUp = (await db.query('select id from auth.users where email = $1', [newEmail])).rows[0].id
+  assert.equal((await db.query('select role from public.profiles where id = $1', [signedUp])).rows[0].role, 'teacher'); ok('the new account is a teacher')
+  assert.equal((await post('/api/signup', null, { email: newEmail, password: 'secret123', fullName: 'Signup Tester' })).status, 400); ok('the same email cannot sign up twice')
+  const fresh = createClient(url, anon, { auth: { persistSession: false } })
+  assert.ifError((await fresh.auth.signInWithPassword({ email: newEmail, password: 'secret123' })).error); ok('the new teacher can sign in straight away')
+  assert.equal(((await fresh.from('courses').select('id')).data ?? []).length, 0); ok('a new teacher sees no courses until the administrator assigns one')
+  assert.equal(((await fresh.from('profiles').select('id').neq('id', signedUp)).data ?? []).length, 0); ok('a new teacher sees no other people')
   console.log('\nall api checks passed')
 } finally {
   await db.query('delete from public.face_templates where student_id = any($1)', [[s1, s2]])
   if (walkIn) await createClient(url, process.env.SUPABASE_SERVICE_ROLE_KEY, { auth: { persistSession: false } }).auth.admin.deleteUser(walkIn)
+  if (signedUp) await createClient(url, process.env.SUPABASE_SERVICE_ROLE_KEY, { auth: { persistSession: false } }).auth.admin.deleteUser(signedUp)
   if (createdUser) {
     const admin = createClient(url, process.env.SUPABASE_SERVICE_ROLE_KEY, { auth: { persistSession: false } })
     await admin.auth.admin.deleteUser(createdUser)

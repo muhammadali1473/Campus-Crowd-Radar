@@ -42,6 +42,9 @@ async function Landing(): Promise<React.ReactNode> {
               <Link href="/login" className="btn-accent btn-lg">
                 Sign in <Icon name="arrow" size={16} />
               </Link>
+              <Link href="/login?mode=signup" className="btn-lg inline-flex items-center justify-center gap-2 rounded-full border border-[#5ee0b4]/50 px-6 font-semibold text-[#f3faf8] transition-colors hover:bg-white/10">
+                Create teacher account
+              </Link>
             </div>
           </div>
 

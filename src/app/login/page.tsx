@@ -5,12 +5,14 @@ import Link from 'next/link'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { createClient } from '@/lib/supabase/client'
 import { Icon, Logo } from '@/components/Icon'
-import { STUDENT_PORTAL } from '@/lib/features'
+import { STUDENT_PORTAL, TEACHER_SIGNUP } from '@/lib/features'
+
+const CAN_SIGN_UP = STUDENT_PORTAL || TEACHER_SIGNUP
 
 function LoginForm() {
   const router = useRouter()
   const params = useSearchParams()
-  const [mode, setMode] = useState<'signin' | 'signup'>(STUDENT_PORTAL && params.get('mode') === 'signup' ? 'signup' : 'signin')
+  const [mode, setMode] = useState<'signin' | 'signup'>(CAN_SIGN_UP && params.get('mode') === 'signup' ? 'signup' : 'signin')
   const [fullName, setFullName] = useState('')
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
@@ -55,7 +57,7 @@ function LoginForm() {
         </div>
       </div>
       <form onSubmit={submit} className="space-y-4 p-7 md:p-9">
-        <h1 className="font-[family-name:var(--font-display)] text-4xl leading-none">{mode === 'signin' ? 'Welcome back' : 'Create your account'}</h1>
+        <h1 className="font-[family-name:var(--font-display)] text-4xl leading-none">{mode === 'signin' ? 'Welcome back' : 'Create your teacher account'}</h1>
         {mode === 'signup' && (
           <label className="block text-sm font-medium">Full name
             <input className={input} value={fullName} onChange={(e) => setFullName(e.target.value)} required />
@@ -72,12 +74,12 @@ function LoginForm() {
           {loading ? 'Please wait' : mode === 'signin' ? 'Sign in' : 'Create account'}
           {!loading && <Icon name="arrow" size={16} />}
         </button>
-        {STUDENT_PORTAL && (
-          <button type="button" onClick={() => setMode(mode === 'signin' ? 'signup' : 'signin')} className="btn-link w-full justify-center">
-            {mode === 'signin' ? 'New student? Create an account' : 'Already registered? Sign in'}
+        {CAN_SIGN_UP && (
+          <button type="button" onClick={() => { setMode(mode === 'signin' ? 'signup' : 'signin'); setError(null) }} className="btn-link w-full justify-center">
+            {mode === 'signin' ? 'New teacher? Create an account' : 'Already have an account? Sign in'}
           </button>
         )}
-        <p className="text-center text-xs text-muted">Accounts are issued by the department administrator.</p>
+        <p className="text-center text-xs text-muted">{mode === 'signup' ? 'After you sign up, the department administrator assigns your courses.' : 'New teachers can create an account. The administrator then assigns their courses.'}</p>
         <Link href="/" className="block text-center text-sm text-muted hover:text-ink">Back to home</Link>
       </form>
     </div>
