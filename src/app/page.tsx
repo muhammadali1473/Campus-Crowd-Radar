@@ -7,8 +7,17 @@ import { Icon, type IconName } from '@/components/Icon'
 
 const STEPS: { icon: IconName; title: string; text: string }[] = [
   { icon: 'scan', title: 'Introduce once', text: 'A new face types their name at the classroom camera and receives a unique code. Only a numeric template is stored, never the photograph.' },
-  { icon: 'camera', title: 'Recognised on arrival', text: 'Classes open by themselves from the timetable. Each person steps up to the camera and is marked present, or late after fifteen minutes.' },
+  { icon: 'camera', title: 'Recognised on arrival', text: 'Classes open by themselves from the timetable. Each person steps up to the camera and is marked present, or late after the time the department sets.' },
   { icon: 'chart', title: 'Absence recorded automatically', text: 'When the class closes, anyone not scanned is marked absent. Reports, percentages and warnings follow for the teacher.' },
+]
+
+const FEATURES: { icon: IconName; title: string; text: string }[] = [
+  { icon: 'camera', title: 'Real-time recognition', text: 'Faces are matched in the browser as people walk up, so a student is marked in about a second.' },
+  { icon: 'scan', title: 'Easy registration', text: 'Five quick angles at the classroom camera. No forms to fill in for the student and no photo is kept.' },
+  { icon: 'lock', title: 'Blink check', text: 'A short blink proves a real person is there, so a photo held up to the camera does not count.' },
+  { icon: 'users', title: 'One face, one person', text: 'A face that is already registered cannot be registered again under another name.' },
+  { icon: 'chart', title: 'Reports and warnings', text: 'Attendance by day, course and student, with a warning when someone drops below the pass mark.' },
+  { icon: 'download', title: 'Export to CSV', text: 'Download a day, a course or a single student as a spreadsheet in one click.' },
 ]
 
 const ROSTER = [
@@ -75,7 +84,22 @@ async function Landing(): Promise<React.ReactNode> {
         ))}
       </section>
 
-      <section className="card mt-4 flex flex-wrap items-center gap-4 p-5">
+      <section aria-label="Features" className="mt-10">
+        <h2 className="font-[family-name:var(--font-display)] text-3xl leading-tight">What it does</h2>
+        <div className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          {FEATURES.map((f) => (
+            <div key={f.title} className="card flex gap-4 p-5">
+              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#e2eeeb] text-midnight"><Icon name={f.icon} size={20} /></span>
+              <div>
+                <h3 className="font-semibold leading-tight">{f.title}</h3>
+                <p className="mt-1 text-sm leading-relaxed text-muted">{f.text}</p>
+              </div>
+            </div>
+          ))}
+        </div>
+      </section>
+
+      <section className="card mt-6 flex flex-wrap items-center gap-4 p-5">
         <Icon name="shield" size={26} className="text-brass" />
         <p className="min-w-0 flex-1 text-sm leading-relaxed text-muted">
           <span className="font-semibold text-ink">Your privacy comes first.</span> Recognition runs in the browser. The photograph is never saved or uploaded, registration needs consent, and the administrator can delete anyone&apos;s face data at any time.

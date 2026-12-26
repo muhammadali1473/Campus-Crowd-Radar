@@ -9,6 +9,7 @@ import { dayRange } from '@/lib/stats'
 import { Icon } from '@/components/Icon'
 import SectionNav from '@/components/SectionNav'
 import PageSkeleton from '@/components/PageSkeleton'
+import { closeOverdue } from '@/lib/sessions'
 
 type SP = { date?: string; course?: string; q?: string; status?: string }
 type Shown = Status | 'waiting'
@@ -27,7 +28,7 @@ async function Day({ searchParams }: { searchParams: Promise<SP> }): Promise<Rea
   const date = isDayKey(sp.date) ? sp.date : todayKey()
   const { from, to } = dayRange(date)
   const supabase = await createClient()
-  await supabase.rpc('close_overdue_sessions')
+  await closeOverdue(supabase)
 
   const { data: courses } = await supabase.from('courses').select('id,code,name').order('name')
   const courseId = (courses ?? []).some((c) => c.id === sp.course) ? sp.course! : ''

@@ -7,6 +7,7 @@ import { Icon, type IconName } from '@/components/Icon'
 import AdminPanel, { type AdminCourse, type AdminUser } from '@/components/AdminPanel'
 import SectionNav from '@/components/SectionNav'
 import PageSkeleton from '@/components/PageSkeleton'
+import { closeOverdue } from '@/lib/sessions'
 
 async function Dashboard(): Promise<React.ReactNode> {
   await connection()
@@ -14,7 +15,7 @@ async function Dashboard(): Promise<React.ReactNode> {
   if (!v) redirect('/login?next=/admin')
   if (v.role !== 'admin') redirect(HOME[v.role])
   const supabase = await createClient()
-  await supabase.rpc('close_overdue_sessions')
+  await closeOverdue(supabase)
   const [{ data: courses }, { data: users }, { data: faces }, { count: sessions }, { count: marks }] = await Promise.all([
     supabase.from('courses').select('id,code,name,kind,room,teacher_id,enrollments(student_id),course_slots(id,weekday,start_time,minutes)').order('code'),
     supabase.from('profiles').select('id,full_name,roll_no,role,student_code').order('full_name'),

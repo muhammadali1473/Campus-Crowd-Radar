@@ -9,6 +9,7 @@ import { tally, type Status } from '@/lib/stats'
 import { Icon } from '@/components/Icon'
 import SectionNav from '@/components/SectionNav'
 import PageSkeleton from '@/components/PageSkeleton'
+import { closeOverdue } from '@/lib/sessions'
 
 type SP = { q?: string }
 
@@ -19,8 +20,7 @@ async function Students({ searchParams }: { searchParams: Promise<SP> }): Promis
   if (v.role === 'student') redirect(HOME.student)
   const { q } = await searchParams
   const supabase = await createClient()
-  const { passMark } = await getSettings()
-  await supabase.rpc('close_overdue_sessions')
+  const [{ passMark }] = await Promise.all([getSettings(), closeOverdue(supabase)])
 
   const [{ data: enr }, { data: att }, { data: faces }] = await Promise.all([
     supabase.from('enrollments').select('student_id,courses(code),profiles(full_name,roll_no,student_code)').limit(5000),

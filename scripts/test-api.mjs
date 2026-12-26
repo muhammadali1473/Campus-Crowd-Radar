@@ -134,6 +134,26 @@ try {
   const kinds = (await db.query("select kind, count(*)::int as n from public.courses group by 1 order by 1")).rows
   assert.deepEqual(kinds.map((k) => k.kind), ['lab', 'theory']); assert.equal(kinds.reduce((a, k) => a + k.n, 0), 8); ok('every course is Theory or Lab (4 and 4)')
   await assert.rejects(db.query("update public.courses set kind = 'seminar' where code = 'WD'"), /check|violates/i); ok('a made-up category is rejected by the database')
+  // ---- edit and delete a student
+  const send = (method, path, cookie, body) => fetch(base + path, { method, headers: { 'content-type': 'application/json', cookie: cookie ?? '' }, body: body ? JSON.stringify(body) : undefined }).then(async (r) => ({ status: r.status, body: await r.json().catch(() => ({})) }))
+  assert.equal((await send('PATCH', `/api/students/${createdUser}`, null, { fullName: 'Edited Name', rollNo: 'TEST-778' })).status, 403); ok('anonymous cannot edit a student')
+  assert.equal((await send('PATCH', `/api/students/${createdUser}`, student, { fullName: 'Edited Name', rollNo: 'TEST-778' })).status, 403); ok('a student cannot edit a student')
+  assert.equal((await send('PATCH', '/api/students/not-an-id', teacher, { fullName: 'Edited Name', rollNo: 'TEST-778' })).status, 400); ok('a malformed student id is refused')
+  assert.equal((await send('PATCH', `/api/students/${createdUser}`, teacher, { fullName: 'Edited Name', rollNo: 'bad roll!' })).status, 400); ok('editing with a bad roll number is refused')
+  if (stranger) { assert.equal((await send('PATCH', `/api/students/${stranger}`, teacher, { fullName: 'Edited Name', rollNo: 'TEST-778' })).status, 403); ok('a teacher cannot edit a student from another course') }
+  const edit = await send('PATCH', `/api/students/${createdUser}`, teacher, { fullName: 'Edited Name', rollNo: 'test-778' })
+  assert.equal(edit.status, 200, JSON.stringify(edit.body)); ok('a teacher edits a student on their course')
+  const edited = (await db.query('select full_name, roll_no from public.profiles where id = $1', [createdUser])).rows[0]
+  assert.deepEqual(edited, { full_name: 'Edited Name', roll_no: 'TEST-778' }); ok('the new name and roll number are stored')
+  const takenRoll = (await db.query('select roll_no from public.profiles where id = $1', [s1])).rows[0].roll_no
+  if (takenRoll) { assert.equal((await send('PATCH', `/api/students/${createdUser}`, teacher, { fullName: 'Edited Name', rollNo: takenRoll })).status, 409); ok('a roll number already in use is refused') }
+  const gone = await post('/api/students', teacher, { fullName: 'Test Delete', rollNo: 'TEST-779', courseId: web[0].id })
+  assert.equal(gone.status, 200, JSON.stringify(gone.body))
+  assert.equal((await send('DELETE', `/api/students/${gone.body.student.id}`, student)).status, 403); ok('a student cannot delete a student')
+  assert.equal((await send('DELETE', `/api/students/${gone.body.student.id}`, null)).status, 403); ok('anonymous cannot delete a student')
+  assert.equal((await send('DELETE', `/api/students/${gone.body.student.id}`, teacher)).status, 200); ok('a teacher deletes a student from their own course')
+  assert.equal((await db.query('select 1 from public.profiles where id = $1', [gone.body.student.id])).rowCount, 0); ok('the deleted student is gone from the database')
+  if (stranger) { assert.equal((await send('DELETE', `/api/students/${stranger}`, teacher)).status, 403); ok('a teacher cannot delete a student from another course') }
   console.log('\nall api checks passed')
 } finally {
   await db.query('delete from public.face_templates where student_id = any($1)', [[s1, s2]])

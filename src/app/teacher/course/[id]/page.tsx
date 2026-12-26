@@ -8,6 +8,7 @@ import { getViewer, HOME } from '@/lib/roles'
 import { Icon } from '@/components/Icon'
 import { shortDate, STATUS_COLOR, tally, type Status } from '@/lib/stats'
 import PageSkeleton from '@/components/PageSkeleton'
+import { closeOverdue } from '@/lib/sessions'
 
 const MARK: Record<Status, string> = { present: 'P', late: 'L', absent: 'A' }
 
@@ -18,15 +19,14 @@ async function Report({ params }: { params: Promise<{ id: string }> }): Promise<
   if (!v) redirect(`/login?next=/teacher/course/${id}`)
   if (v.role === 'student') redirect(HOME.student)
   const supabase = await createClient()
-  const { passMark } = await getSettings()
-  await supabase.rpc('close_overdue_sessions')
+  const [{ passMark }] = await Promise.all([getSettings(), closeOverdue(supabase)])
 
-  const { data: course } = await supabase.from('courses').select('id,code,name,kind,room,teacher:profiles!courses_teacher_id_fkey(full_name)').eq('id', id).maybeSingle()
-  if (!course) notFound()
-  const [{ data: roster }, { data: sessions }] = await Promise.all([
+  const [{ data: course }, { data: roster }, { data: sessions }] = await Promise.all([
+    supabase.from('courses').select('id,code,name,kind,room,teacher:profiles!courses_teacher_id_fkey(full_name)').eq('id', id).maybeSingle(),
     supabase.from('enrollments').select('profiles(id,full_name,roll_no,student_code)').eq('course_id', id),
     supabase.from('class_sessions').select('id,starts_at').eq('course_id', id).eq('status', 'closed').order('starts_at', { ascending: true }),
   ])
+  if (!course) notFound()
   const sessionIds = (sessions ?? []).map((s) => s.id)
   const { data: att } = sessionIds.length ? await supabase.from('attendance').select('session_id,student_id,status').in('session_id', sessionIds) : { data: [] }
   const cell = new Map((att ?? []).map((a) => [`${a.session_id}:${a.student_id}`, a.status as Status]))

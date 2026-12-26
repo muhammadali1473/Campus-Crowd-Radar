@@ -10,6 +10,7 @@ import { STUDENT_PORTAL } from '@/lib/features'
 import { Icon } from '@/components/Icon'
 import { STATUS_ICON } from '@/components/Icon'
 import PageSkeleton from '@/components/PageSkeleton'
+import { closeOverdue } from '@/lib/sessions'
 
 type Row = { status: Status; marked_at: string; class_sessions: { course_id: string; starts_at: string; status: string } }
 
@@ -28,7 +29,7 @@ async function Dashboard(): Promise<React.ReactNode> {
     )
   }
   const supabase = await createClient()
-  await supabase.rpc('close_overdue_sessions')
+  await closeOverdue(supabase)
 
   const [{ data: face }, { data: enr }, { data: att }] = await Promise.all([
     supabase.from('face_templates').select('student_id').eq('student_id', v.id).maybeSingle(),

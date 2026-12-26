@@ -20,8 +20,8 @@ function coursesText(map: Record<string, string[]>, id: string): string {
   return list.length ? `Courses: ${list.join(' · ')}` : ''
 }
 
-const SAMPLES = 3
-const PROMPTS = ['Look straight at the camera', 'Turn your head a little to the left', 'Turn your head a little to the right']
+const PROMPTS = ['Look straight at the camera', 'Turn your head a little to the left', 'Turn your head a little to the right', 'Tilt your head up a little', 'Tilt your head down a little']
+const SAMPLES = PROMPTS.length
 
 export default function AutoKiosk({ defaultBlink = true }: { defaultBlink?: boolean }) {
   const supabase = useMemo(() => createClient(), [])

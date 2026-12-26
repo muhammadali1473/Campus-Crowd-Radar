@@ -10,6 +10,7 @@ import StartClassButton from '@/components/StartClassButton'
 import { Icon } from '@/components/Icon'
 import SectionNav from '@/components/SectionNav'
 import PageSkeleton from '@/components/PageSkeleton'
+import { closeOverdue } from '@/lib/sessions'
 
 async function Classes(): Promise<React.ReactNode> {
   await connection()
@@ -17,7 +18,7 @@ async function Classes(): Promise<React.ReactNode> {
   if (!v) redirect('/login?next=/teacher')
   if (v.role === 'student') redirect(HOME.student)
   const supabase = await createClient()
-  await supabase.rpc('close_overdue_sessions')
+  await closeOverdue(supabase)
 
   let q = supabase.from('courses').select('id,code,name,kind,room,teacher:profiles!courses_teacher_id_fkey(full_name),course_slots(weekday,start_time,minutes),enrollments(count)').order('name')
   if (v.role === 'teacher') q = q.eq('teacher_id', v.id)

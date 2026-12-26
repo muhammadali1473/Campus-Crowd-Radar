@@ -5,7 +5,7 @@ import { useRouter } from 'next/navigation'
 import { createClient } from '@/lib/supabase/client'
 import { detectFaces, loadFaceApi, openCamera } from '@/lib/face'
 
-const PROMPTS = ['Look straight at the camera', 'Turn your head a little to the left', 'Turn your head a little to the right']
+const PROMPTS = ['Look straight at the camera', 'Turn your head a little to the left', 'Turn your head a little to the right', 'Tilt your head up a little', 'Tilt your head down a little']
 
 export default function FaceEnroll() {
   const router = useRouter()

@@ -9,6 +9,8 @@ import { clockSec, dayKey, longDate, STATUS_COLOR, tally, type Status } from '@/
 import { Icon, STATUS_ICON } from '@/components/Icon'
 import SectionNav from '@/components/SectionNav'
 import PageSkeleton from '@/components/PageSkeleton'
+import { closeOverdue } from '@/lib/sessions'
+import StudentEditor from '@/components/StudentEditor'
 
 type A = { status: Status; marked_at: string; method: string; class_sessions: { starts_at: string; status: string; courses: { id: string; code: string; name: string } } }
 
@@ -19,16 +21,15 @@ async function History({ params }: { params: Promise<{ id: string }> }): Promise
   if (!v) redirect(`/login?next=/teacher/student/${id}`)
   if (v.role === 'student') redirect(HOME.student)
   const supabase = await createClient()
-  const { passMark } = await getSettings()
-  await supabase.rpc('close_overdue_sessions')
+  const [{ passMark }] = await Promise.all([getSettings(), closeOverdue(supabase)])
 
-  const { data: p } = await supabase.from('profiles').select('full_name,roll_no,student_code,created_at').eq('id', id).maybeSingle()
-  if (!p) notFound()
-  const [{ data: enr }, { data: att }, { data: faces }] = await Promise.all([
+  const [{ data: p }, { data: enr }, { data: att }, { data: faces }] = await Promise.all([
+    supabase.from('profiles').select('full_name,roll_no,student_code,created_at').eq('id', id).maybeSingle(),
     supabase.from('enrollments').select('courses(id,code,name,kind,room,teacher:profiles!courses_teacher_id_fkey(full_name))').eq('student_id', id),
     supabase.from('attendance').select('status,marked_at,method,class_sessions!inner(starts_at,status,courses(id,code,name))').eq('student_id', id).limit(5000),
     supabase.rpc('my_face_info'),
   ])
+  if (!p) notFound()
   const rows = ((att ?? []) as unknown as A[]).filter((r) => r.class_sessions.status === 'closed').sort((a, b) => b.class_sessions.starts_at.localeCompare(a.class_sessions.starts_at))
   const courses = (enr ?? []).flatMap((e) => (e.courses ? [e.courses as unknown as { id: string; code: string; name: string; kind: string; room: string | null; teacher: { full_name: string } | null }] : []))
   const all = tally(rows.map((r) => r.status))
@@ -48,7 +49,10 @@ async function History({ params }: { params: Promise<{ id: string }> }): Promise
             <span>Face: <span className="font-semibold" style={{ color: hasFace ? '#0f8a63' : undefined }}>{hasFace ? 'registered' : 'not registered'}</span></span>
           </p>
         </div>
-        <a href={`/api/export?student=${id}`} className="btn-secondary"><Icon name="download" size={15} />Download history (CSV)</a>
+        <div className="flex flex-wrap items-start gap-3">
+          <StudentEditor id={id} name={p.full_name} roll={p.roll_no} />
+          <a href={`/api/export?student=${id}`} className="btn-secondary"><Icon name="download" size={15} />Download history (CSV)</a>
+        </div>
       </div>
 
       <section className="card p-5">

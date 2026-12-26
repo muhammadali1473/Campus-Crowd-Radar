@@ -35,6 +35,8 @@ My project does it by face. A student introduces themselves to the teacher's cam
 ## Categories, settings and details
 - **My classes**: every course card shows Theory or Lab, code, students, teacher, room and the weekly timetable. The classroom screen shows the category and room of the running class.
 - **Settings** (`/teacher/settings`): late time, pass mark and blink default. Only the administrator can change them; a teacher can read them. The page also shows what the system holds (courses, students, faces, classes, records) and the fixed rules.
+- **Edit details** (student page): change a student's name or roll number, or delete the student. A teacher can only delete a student who is on their own courses alone.
+- **Registration** takes five angles: straight, left, right, up and down.
 - **Student page**: profile card with code, registration and consent dates, first and latest scan, and every course with its category.
 
 ## Say last (20 seconds)
