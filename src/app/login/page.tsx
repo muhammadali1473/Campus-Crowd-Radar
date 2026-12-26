@@ -16,6 +16,7 @@ function LoginForm() {
   const [fullName, setFullName] = useState('')
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
+  const [showPassword, setShowPassword] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [loading, setLoading] = useState(false)
 
@@ -67,7 +68,12 @@ function LoginForm() {
           <input className={input} type="email" value={email} onChange={(e) => setEmail(e.target.value)} required />
         </label>
         <label className="block text-sm font-medium">Password
-          <input className={input} type="password" minLength={6} value={password} onChange={(e) => setPassword(e.target.value)} required />
+          <span className="relative mt-1.5 block">
+            <input className="field w-full pr-20" type={showPassword ? 'text' : 'password'} minLength={6} value={password} onChange={(e) => setPassword(e.target.value)} required autoComplete={mode === 'signin' ? 'current-password' : 'new-password'} />
+            <button type="button" onClick={() => setShowPassword((v) => !v)} aria-pressed={showPassword} aria-label={showPassword ? 'Hide password' : 'Show password'} className="absolute inset-y-0 right-1.5 flex items-center rounded-full px-3 text-sm font-semibold text-muted hover:text-ink">
+              {showPassword ? 'Hide' : 'Show'}
+            </button>
+          </span>
         </label>
         {error && <p role="alert" className="text-sm font-medium text-[#b42a2a]">{error}</p>}
         <button disabled={loading} className="btn-primary btn-lg btn-block">
