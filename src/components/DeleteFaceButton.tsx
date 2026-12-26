@@ -11,7 +11,7 @@ export default function DeleteFaceButton() {
   return (
     <button
       disabled={busy}
-      className="font-semibold text-[#b42a2a] underline disabled:opacity-50"
+      className="btn-link is-danger disabled:opacity-50"
       onClick={async () => {
         if (!window.confirm('Delete your face data? The camera will no longer recognise you until you enrol again.')) return
         setBusy(true)

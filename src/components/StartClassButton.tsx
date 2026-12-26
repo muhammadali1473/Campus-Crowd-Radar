@@ -13,7 +13,7 @@ export default function StartClassButton({ courseId }: { courseId: string }) {
     <>
       <button
         disabled={busy}
-        className="btn-primary px-4 py-2 text-sm "
+        className="btn-primary"
         onClick={async () => {
           setBusy(true)
           setError(null)

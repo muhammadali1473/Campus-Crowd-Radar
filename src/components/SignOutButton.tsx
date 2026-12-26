@@ -8,7 +8,7 @@ export default function SignOutButton() {
   const router = useRouter()
   return (
     <button
-      className="flex items-center gap-1.5 rounded-lg border border-rule bg-white px-3 py-1.5 font-semibold hover:border-ink"
+      className="btn-secondary btn-sm"
       onClick={async () => {
         await createClient().auth.signOut()
         router.push('/')

@@ -364,7 +364,7 @@ export default function AutoKiosk({ defaultBlink = true }: { defaultBlink?: bool
           }
           if (ctx) for (const face of faces) {
             const b = face.detection.box
-            ctx.strokeStyle = '#c4a068'
+            ctx.strokeStyle = '#5ee0b4'
             ctx.strokeRect(b.x, b.y, b.width, b.height)
           }
         } else {
@@ -380,10 +380,10 @@ export default function AutoKiosk({ defaultBlink = true }: { defaultBlink?: bool
               const who = st?.roll ? `${m.name} · ${st.roll}` : m.name
               const done = recordsRef.current[m.id]
               if (!activeRef.current) {
-                color = '#c4a068'
+                color = '#5ee0b4'
                 label = who
               } else if (!st) {
-                color = '#c4a068'
+                color = '#5ee0b4'
                 label = `${m.name}: not in this class`
                 notInCandidate = { id: m.id, name: m.name }
               } else if (done && done.status !== 'absent') {
@@ -528,7 +528,7 @@ export default function AutoKiosk({ defaultBlink = true }: { defaultBlink?: bool
   }, [shownRecords])
   const waiting = shownRoster.length - counts.present - counts.late - counts.absent
   const registering = regStatus !== null
-  const input = 'w-full rounded-lg border border-rule bg-white px-2.5 py-2 text-sm focus:border-brass focus:outline-none'
+  const input = 'field w-full'
 
   return (
     <div className="grid gap-6 lg:grid-cols-[1.5fr_1fr]">
@@ -539,7 +539,7 @@ export default function AutoKiosk({ defaultBlink = true }: { defaultBlink?: bool
           {camera === 'off' && (
             <div className="absolute inset-0 flex flex-col items-center justify-center gap-4 px-6 text-center text-white/85">
               <p className="max-w-sm">{error ?? 'Start the classroom screen once. After that it recognises students and runs the class by itself.'}</p>
-              <button onClick={startCamera} className="inline-flex items-center gap-2 rounded-[10px] bg-[#c4a068] px-5 py-3 font-semibold text-midnight hover:bg-[#d2b27d]"><Icon name="camera" size={18} />Start classroom screen</button>
+              <button onClick={startCamera} className="btn-accent btn-lg"><Icon name="camera" size={18} />Start classroom screen</button>
             </div>
           )}
           {camera === 'loading' && <p className="absolute inset-0 flex items-center justify-center bg-black/50 text-white">Loading face recognition…</p>}
@@ -557,7 +557,7 @@ export default function AutoKiosk({ defaultBlink = true }: { defaultBlink?: bool
           )}
         </div>
         <div className="mt-3 flex flex-wrap items-center gap-3 text-sm">
-          {camera === 'on' && <button onClick={stopCamera} className="flex items-center gap-2 rounded-lg border border-rule bg-white px-4 py-2 font-semibold hover:border-ink"><Icon name="x" size={16} />Stop</button>}
+          {camera === 'on' && <button onClick={stopCamera} className="btn-secondary"><Icon name="x" size={16} />Stop</button>}
           <label className="flex items-center gap-2">
             <input type="checkbox" checked={requireBlink} disabled={camera === 'on'} onChange={(e) => setRequireBlink(e.target.checked)} />
             Require a blink (guards against photos)
@@ -565,18 +565,18 @@ export default function AutoKiosk({ defaultBlink = true }: { defaultBlink?: bool
         </div>
         {notIn && active && !registering && camera === 'on' && (
           <div className="card mt-3 space-y-2 border-brass p-4" role="dialog" aria-label="Not on this course">
-            <p className="font-[family-name:var(--font-display)] text-3xl leading-tight">{notIn.name} is not in {active.name}</p>
+            <p className="font-[family-name:var(--font-display)] text-2xl leading-tight">{notIn.name} is not in {active.name}</p>
             <p className="text-sm text-muted">{coursesText(courseState, notIn.id) || 'Registered in other courses'}. Register them for this course too? Each course can hold a person only once.</p>
             <div className="flex flex-wrap items-center gap-3">
-              <button onClick={() => void enrolHere(notIn.id)} className="btn-primary px-4 py-2 text-sm"><Icon name="plus" size={15} />Add to {active.name}</button>
-              <button onClick={() => { notInSince.current = null; notInSeen.current = Date.now() + 20000; setNotIn(null) }} className="text-sm font-semibold underline decoration-brass underline-offset-4">Not now</button>
+              <button onClick={() => void enrolHere(notIn.id)} className="btn-primary"><Icon name="plus" size={15} />Add to {active.name}</button>
+              <button onClick={() => { notInSince.current = null; notInSeen.current = Date.now() + 20000; setNotIn(null) }} className="btn-link">Not now</button>
             </div>
             {notInMsg && <p role="status" className="text-sm font-medium text-[#b42a2a]">{notInMsg}</p>}
           </div>
         )}
         {walkOpen && !registering && camera === 'on' && (
           <div className="card mt-3 space-y-3 border-brass p-4" role="dialog" aria-label="New face">
-            <p className="font-[family-name:var(--font-display)] text-3xl leading-tight">New face. Who are you?</p>
+            <p className="font-[family-name:var(--font-display)] text-2xl leading-tight">New face. Who are you?</p>
             <p className="text-sm text-muted">Type your name once. The camera will remember you, give you a unique code, add you to all of this teacher&apos;s classes, and mark you present. From the next class you are marked automatically.</p>
             {!active && (
               <div className="rounded-lg border border-[#c98a0b] bg-white p-3 text-sm">
@@ -586,7 +586,7 @@ export default function AutoKiosk({ defaultBlink = true }: { defaultBlink?: bool
                   <select aria-label="Course to start" className={`${input} w-auto`} value={regCourse} onChange={(e) => setRegCourse(e.target.value)}>
                     {courses.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
                   </select>
-                  <button type="button" onClick={startNow} className="btn-primary px-3 py-2 text-sm"><Icon name="play" size={14} />Start class now</button>
+                  <button type="button" onClick={startNow} className="btn-primary"><Icon name="play" size={14} />Start class now</button>
                 </div>
               </div>
             )}
@@ -599,8 +599,8 @@ export default function AutoKiosk({ defaultBlink = true }: { defaultBlink?: bool
               <span>I agree to have my face turned into numbers for attendance. No photo is saved.</span>
             </label>
             <div className="flex flex-wrap items-center gap-3">
-              <button disabled={walkName.trim().length < 2 || !/^[A-Za-z0-9-]{3,30}$/.test(walkRoll.trim()) || !walkConsent || (!active && !regCourse)} onClick={startWalkin} className="btn-primary px-4 py-2 text-sm"><Icon name="scan" size={16} />{active ? 'Register and mark me present' : 'Register only (not marked present)'}</button>
-              <button onClick={() => { walkSnooze.current = Date.now() + 30000; setWalkOpen(false) }} className="text-sm font-semibold underline decoration-brass underline-offset-4">Not now</button>
+              <button disabled={walkName.trim().length < 2 || !/^[A-Za-z0-9-]{3,30}$/.test(walkRoll.trim()) || !walkConsent || (!active && !regCourse)} onClick={startWalkin} className="btn-primary"><Icon name="scan" size={16} />{active ? 'Register and mark me present' : 'Register only (not marked present)'}</button>
+              <button onClick={() => { walkSnooze.current = Date.now() + 30000; setWalkOpen(false) }} className="btn-link">Not now</button>
             </div>
             {regMessage && <p role="status" className="text-sm font-medium text-[#b42a2a]">{regMessage}</p>}
           </div>
@@ -615,7 +615,7 @@ export default function AutoKiosk({ defaultBlink = true }: { defaultBlink?: bool
             {active ? `${active.kind === 'lab' ? 'Lab' : 'Theory'}${active.room ? ` · Room ${active.room}` : ''} · ${clock(active.starts_at)} to ${clock(active.ends_at)} · ${live ? 'live' : 'connecting'}` : 'Classes open and close by themselves from the timetable.'}
           </p>
           {!active && courses.length > 0 && (
-            <button onClick={startNow} className="btn-primary mt-3 px-4 py-2 text-sm"><Icon name="play" size={14} />Start {courses.find((c) => c.id === regCourse)?.name ?? 'class'} now</button>
+            <button onClick={startNow} className="btn-primary mt-3"><Icon name="play" size={14} />Start {courses.find((c) => c.id === regCourse)?.name ?? 'class'} now</button>
           )}
           {sessions.length > 1 && (
             <select aria-label="Choose the class" value={activeId ?? ''} onChange={(e) => setActiveId(e.target.value)} className={`${input} mt-2`}>
@@ -650,7 +650,7 @@ export default function AutoKiosk({ defaultBlink = true }: { defaultBlink?: bool
           {active && (
             <form className="mt-3 flex gap-2" onSubmit={(e) => { e.preventDefault(); void markByCode() }}>
               <input aria-label="Student code or roll number" className={input} placeholder="Face not working? Type the student code or roll no" value={codeInput} onChange={(e) => setCodeInput(e.target.value)} />
-              <button className="btn-primary px-3 py-2 text-sm" disabled={!codeInput.trim()}>Mark</button>
+              <button className="btn-primary" disabled={!codeInput.trim()}>Mark</button>
             </form>
           )}
         </div>
@@ -673,7 +673,7 @@ export default function AutoKiosk({ defaultBlink = true }: { defaultBlink?: bool
             <input type="checkbox" className="mt-1" checked={consent} onChange={(e) => setConsent(e.target.checked)} />
             <span>The student agrees to have their face turned into numbers for attendance. No photo is saved.</span>
           </label>
-          <button disabled={camera !== 'on' || !regStudent || !consent || registering} onClick={beginRegistration} className="btn-primary px-4 py-2 text-sm">
+          <button disabled={camera !== 'on' || !regStudent || !consent || registering} onClick={beginRegistration} className="btn-primary">
             <Icon name="scan" size={16} />{registering ? 'Scanning…' : 'Scan face'}
           </button>
           {camera !== 'on' && <p className="text-xs text-muted">Start the classroom screen first.</p>}
@@ -682,7 +682,7 @@ export default function AutoKiosk({ defaultBlink = true }: { defaultBlink?: bool
             <div className="mt-2 grid gap-2">
               <input className={input} placeholder="Full name" value={newName} onChange={(e) => setNewName(e.target.value)} />
               <input className={input} placeholder="Roll number, e.g. 24MDB-CS612" value={newRoll} onChange={(e) => setNewRoll(e.target.value)} />
-              <button disabled={!newName || !newRoll || !regCourse} onClick={addStudent} className="flex items-center justify-center gap-2 rounded-lg border border-ink px-3 py-2 font-semibold hover:bg-ink hover:text-white disabled:opacity-40"><Icon name="plus" size={15} />Add to this course</button>
+              <button disabled={!newName || !newRoll || !regCourse} onClick={addStudent} className="btn-secondary btn-block"><Icon name="plus" size={15} />Add to this course</button>
             </div>
           </details>
           {regMessage && <p role="status" className="text-sm font-medium">{regMessage}</p>}

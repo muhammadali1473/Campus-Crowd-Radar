@@ -1,5 +1,4 @@
 import { Suspense } from 'react'
-import Link from 'next/link'
 import { connection } from 'next/server'
 import { redirect } from 'next/navigation'
 import { createClient } from '@/lib/supabase/server'
@@ -7,6 +6,7 @@ import { getViewer, HOME } from '@/lib/roles'
 import { getSettings } from '@/lib/settings'
 import { MATCH_THRESHOLD, DUPLICATE_THRESHOLD, FRAMES_NEEDED } from '@/lib/match'
 import SettingsForm from '@/components/SettingsForm'
+import SectionNav from '@/components/SectionNav'
 
 async function Settings(): Promise<React.ReactNode> {
   await connection()
@@ -35,12 +35,12 @@ async function Settings(): Promise<React.ReactNode> {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="font-[family-name:var(--font-display)] text-6xl leading-none">Settings</h1>
+        <h1 className="font-[family-name:var(--font-display)] text-4xl leading-tight sm:text-5xl">Settings</h1>
         <p className="mt-2 text-muted">How attendance is decided, and what the system holds.</p>
       </div>
 
       <section className="card p-5">
-        <h2 className="mb-3 font-[family-name:var(--font-display)] text-3xl">Attendance rules</h2>
+        <h2 className="mb-3 font-[family-name:var(--font-display)] text-2xl">Attendance rules</h2>
         <SettingsForm initial={settings} canEdit={v.role === 'admin'} />
       </section>
 
@@ -48,13 +48,13 @@ async function Settings(): Promise<React.ReactNode> {
         {([['Courses', courses ?? 0], ['Students', students], ['Faces registered', ((faces ?? []) as unknown[]).length], ['Classes held', classes ?? 0], ['Attendance records', marks ?? 0]] as [string, number][]).map(([l, n]) => (
           <div key={l} className="card p-4">
             <p className="text-sm text-muted">{l}</p>
-            <p className="mt-1 font-[family-name:var(--font-display)] text-5xl leading-none tabular-nums">{n}</p>
+            <p className="mt-1 font-[family-name:var(--font-display)] text-4xl leading-none tabular-nums">{n}</p>
           </div>
         ))}
       </section>
 
       <section className="card p-5">
-        <h2 className="mb-3 font-[family-name:var(--font-display)] text-3xl">Fixed in the system</h2>
+        <h2 className="mb-3 font-[family-name:var(--font-display)] text-2xl">Fixed in the system</h2>
         <dl className="divide-y divide-rule text-sm">
           {fixed.map(([k, val]) => (
             <div key={k} className="flex flex-wrap justify-between gap-x-6 gap-y-1 py-2">
@@ -66,7 +66,7 @@ async function Settings(): Promise<React.ReactNode> {
       </section>
 
       <section className="card p-5">
-        <h2 className="mb-3 font-[family-name:var(--font-display)] text-3xl">About</h2>
+        <h2 className="mb-3 font-[family-name:var(--font-display)] text-2xl">About</h2>
         <dl className="divide-y divide-rule text-sm">
           {([
             ['Signed in as', `${v.name} (${v.role})`],
@@ -88,12 +88,8 @@ async function Settings(): Promise<React.ReactNode> {
 export default function SettingsPage() {
   return (
     <main className="mx-auto w-full max-w-6xl flex-1 px-4 pb-16">
-      <nav className="flex flex-wrap gap-4 text-sm font-semibold">
-        <Link href="/teacher" className="underline decoration-brass underline-offset-4">My classes</Link>
-        <Link href="/teacher/dashboard" className="underline decoration-brass underline-offset-4">Daily attendance</Link>
-        <Link href="/teacher/students" className="underline decoration-brass underline-offset-4">All students</Link>
-      </nav>
-      <div className="mt-3">
+      <SectionNav />
+      <div className="mt-5">
         <Suspense fallback={<p className="text-muted">Loading…</p>}>
           <Settings />
         </Suspense>

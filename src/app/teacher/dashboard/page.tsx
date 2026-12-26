@@ -7,6 +7,7 @@ import { getViewer, HOME } from '@/lib/roles'
 import { clockSec, isDayKey, longDate, shiftDay, STATUS_COLOR, todayKey, type Status } from '@/lib/stats'
 import { dayRange } from '@/lib/stats'
 import { Icon } from '@/components/Icon'
+import SectionNav from '@/components/SectionNav'
 
 type SP = { date?: string; course?: string; q?: string; status?: string }
 type Shown = Status | 'waiting'
@@ -78,18 +79,18 @@ async function Day({ searchParams }: { searchParams: Promise<SP> }): Promise<Rea
     .sort((a, b) => a.course.localeCompare(b.course) || a.name.localeCompare(b.name))
   const base = (d: string) => `?date=${d}${courseId ? `&course=${courseId}` : ''}${sp.q ? `&q=${encodeURIComponent(sp.q)}` : ''}`
   const csv = `/api/export?date=${date}${courseId ? `&course=${courseId}` : ''}`
-  const field = 'rounded-lg border border-rule bg-white px-3 py-2 text-sm focus:border-brass focus:outline-none'
+  const field = 'field'
 
   return (
     <div className="space-y-5">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h1 className="font-[family-name:var(--font-display)] text-6xl leading-none">Daily attendance</h1>
+          <h1 className="font-[family-name:var(--font-display)] text-4xl leading-tight sm:text-5xl">Daily attendance</h1>
           <p className="mt-2 text-lg">{longDate(date)}{date === todayKey() && <span className="ml-2 rounded-full bg-midnight px-2.5 py-0.5 align-middle text-xs font-semibold text-white">Today</span>}</p>
         </div>
         <div className="flex items-center gap-2">
-          <Link href={base(shiftDay(date, -1))} className="rounded-lg border border-rule bg-white px-3 py-2 text-sm font-semibold hover:border-ink" aria-label="Previous day">Previous day</Link>
-          <Link href={base(shiftDay(date, 1))} className="rounded-lg border border-rule bg-white px-3 py-2 text-sm font-semibold hover:border-ink" aria-label="Next day">Next day</Link>
+          <Link href={base(shiftDay(date, -1))} className="btn-secondary btn-sm" aria-label="Previous day">Previous day</Link>
+          <Link href={base(shiftDay(date, 1))} className="btn-secondary btn-sm" aria-label="Next day">Next day</Link>
         </div>
       </div>
 
@@ -107,15 +108,15 @@ async function Day({ searchParams }: { searchParams: Promise<SP> }): Promise<Rea
           </select>
         </label>
         <label className="min-w-48 flex-1 text-sm font-medium">Search name, roll number or code<input type="search" name="q" defaultValue={sp.q ?? ''} placeholder="e.g. Ahmad or 24MDB-CS601" className={`${field} mt-1 block w-full`} /></label>
-        <button className="btn-primary px-4 py-2 text-sm">Show</button>
-        <a href={csv} className="flex items-center gap-2 rounded-lg border border-rule bg-white px-3.5 py-2 text-sm font-semibold hover:border-ink"><Icon name="download" size={15} />Download this day (CSV)</a>
+        <button className="btn-primary">Show</button>
+        <a href={csv} className="btn-secondary"><Icon name="download" size={15} />Download this day (CSV)</a>
       </form>
 
       <div className="grid gap-3 sm:grid-cols-4">
         {(['present', 'late', 'absent', 'waiting'] as Shown[]).map((k) => (
           <div key={k} className="card p-4">
             <p className="flex items-center gap-2 text-sm text-muted"><span style={{ color: COLOR[k] }}><Icon name={ICON[k]} size={15} /></span>{LABEL[k]}</p>
-            <p className="mt-1 font-[family-name:var(--font-display)] text-5xl leading-none tabular-nums" style={{ color: COLOR[k] }}>{totals[k]}</p>
+            <p className="mt-1 font-[family-name:var(--font-display)] text-4xl leading-none tabular-nums" style={{ color: COLOR[k] }}>{totals[k]}</p>
           </div>
         ))}
       </div>
@@ -154,11 +155,8 @@ async function Day({ searchParams }: { searchParams: Promise<SP> }): Promise<Rea
 export default function DashboardPage(props: { searchParams: Promise<SP> }) {
   return (
     <main className="mx-auto w-full max-w-6xl flex-1 px-4 pb-16">
-      <nav className="flex flex-wrap gap-4 text-sm font-semibold">
-        <Link href="/teacher" className="underline decoration-brass underline-offset-4">My classes</Link>
-        <Link href="/teacher/students" className="underline decoration-brass underline-offset-4">All students</Link>
-      </nav>
-      <div className="mt-3">
+      <SectionNav />
+      <div className="mt-5">
         <Suspense fallback={<p className="text-muted">Loading…</p>}>
           <Day searchParams={props.searchParams} />
         </Suspense>

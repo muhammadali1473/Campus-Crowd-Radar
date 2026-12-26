@@ -44,14 +44,14 @@ function LoginForm() {
     router.refresh()
   }
 
-  const input = 'mt-1.5 w-full rounded-[10px] border border-rule bg-white px-3.5 py-2.5 text-ink focus:border-brass focus:outline-none'
+  const input = 'field mt-1.5 w-full'
   return (
     <div className="card grid w-full max-w-3xl overflow-hidden md:grid-cols-[1fr_1.1fr]">
-      <div className="hidden flex-col justify-between bg-midnight p-8 text-[#f5f6f8] md:flex">
+      <div className="hidden flex-col justify-between bg-midnight p-8 text-[#f3faf8] md:flex">
         <Logo size={44} />
         <div>
           <p className="font-[family-name:var(--font-display)] text-4xl leading-tight">Look at the camera. You are present.</p>
-          <p className="mt-3 text-sm leading-relaxed text-[#b8c2d3]">Attendance for UET Mardan classes, taken by the teacher&apos;s camera. No roll calls or sign-in sheets.</p>
+          <p className="mt-3 text-sm leading-relaxed text-[#b7d4cf]">Attendance for UET Mardan classes, taken by the teacher&apos;s camera. No roll calls or sign-in sheets.</p>
         </div>
       </div>
       <form onSubmit={submit} className="space-y-4 p-7 md:p-9">
@@ -68,12 +68,12 @@ function LoginForm() {
           <input className={input} type="password" minLength={6} value={password} onChange={(e) => setPassword(e.target.value)} required />
         </label>
         {error && <p role="alert" className="text-sm font-medium text-[#b42a2a]">{error}</p>}
-        <button disabled={loading} className="btn-primary w-full justify-center py-2.5">
+        <button disabled={loading} className="btn-primary btn-lg btn-block">
           {loading ? 'Please wait' : mode === 'signin' ? 'Sign in' : 'Create account'}
           {!loading && <Icon name="arrow" size={16} />}
         </button>
         {STUDENT_PORTAL && (
-          <button type="button" onClick={() => setMode(mode === 'signin' ? 'signup' : 'signin')} className="w-full text-sm font-semibold underline decoration-brass underline-offset-4">
+          <button type="button" onClick={() => setMode(mode === 'signin' ? 'signup' : 'signin')} className="btn-link w-full justify-center">
             {mode === 'signin' ? 'New student? Create an account' : 'Already registered? Sign in'}
           </button>
         )}

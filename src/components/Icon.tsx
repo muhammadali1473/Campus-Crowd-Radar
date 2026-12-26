@@ -31,10 +31,10 @@ export function Icon({ name, size = 18, className }: { name: IconName; size?: nu
 export function Logo({ size = 32 }: { size?: number }) {
   return (
     <svg width={size} height={size} viewBox="0 0 64 64" aria-hidden="true" className="shrink-0">
-      <rect width="64" height="64" rx="16" fill="#0b1b33" />
-      <path d="M14 24v-6a4 4 0 0 1 4-4h6M40 14h6a4 4 0 0 1 4 4v6M50 40v6a4 4 0 0 1-4 4h-6M24 50h-6a4 4 0 0 1-4-4v-6" fill="none" stroke="#c4a068" strokeWidth="3" strokeLinecap="round" />
-      <path d="M24 29h.01M40 29h.01" stroke="#f5f6f8" strokeWidth="4.5" strokeLinecap="round" />
-      <path d="M24 39c2 3 5 4.5 8 4.5s6-1.5 8-4.5" fill="none" stroke="#f5f6f8" strokeWidth="3" strokeLinecap="round" />
+      <rect width="64" height="64" rx="16" fill="#0b3d3a" />
+      <path d="M14 24v-6a4 4 0 0 1 4-4h6M40 14h6a4 4 0 0 1 4 4v6M50 40v6a4 4 0 0 1-4 4h-6M24 50h-6a4 4 0 0 1-4-4v-6" fill="none" stroke="#5ee0b4" strokeWidth="3" strokeLinecap="round" />
+      <path d="M24 29h.01M40 29h.01" stroke="#f3faf8" strokeWidth="4.5" strokeLinecap="round" />
+      <path d="M24 39c2 3 5 4.5 8 4.5s6-1.5 8-4.5" fill="none" stroke="#f3faf8" strokeWidth="3" strokeLinecap="round" />
     </svg>
   )
 }

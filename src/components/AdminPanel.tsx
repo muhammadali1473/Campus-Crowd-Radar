@@ -10,8 +10,8 @@ export type AdminCourse = { id: string; code: string; name: string; kind: string
 
 const DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
 
-const field = 'card px-2 py-1.5 text-sm'
-const btn = 'rounded-lg border border-ink px-3 py-1.5 text-sm font-semibold hover:bg-ink hover:text-white disabled:opacity-40'
+const field = 'field'
+const btn = 'btn-secondary btn-sm'
 
 export default function AdminPanel({ courses, users }: { courses: AdminCourse[]; users: AdminUser[] }) {
   const router = useRouter()
@@ -47,7 +47,7 @@ export default function AdminPanel({ courses, users }: { courses: AdminCourse[];
       {error && <p role="alert" className="rounded-lg border border-[#b42a2a] bg-white p-3 text-sm font-medium text-[#b42a2a]">{error}</p>}
 
       <section>
-        <h2 className="mb-2 font-[family-name:var(--font-display)] text-3xl font-semibold">Courses</h2>
+        <h2 className="mb-2 font-[family-name:var(--font-display)] text-2xl font-semibold">Courses</h2>
         <form
           className="mb-4 flex flex-wrap items-end gap-2"
           onSubmit={(e) => {
@@ -95,7 +95,7 @@ export default function AdminPanel({ courses, users }: { courses: AdminCourse[];
                   {c.students.map((sid) => (
                     <li key={sid} className="flex items-center gap-1 rounded-full border border-rule px-2.5 py-0.5 text-xs">
                       {nameOf(sid)}
-                      <button aria-label={`Remove ${nameOf(sid)} from ${c.name}`} className="font-bold text-muted hover:text-[#b42a2a]" onClick={() => run(supabase.from('enrollments').delete().eq('course_id', c.id).eq('student_id', sid))}>×</button>
+                      <button aria-label={`Remove ${nameOf(sid)} from ${c.name}`} className="btn-icon" onClick={() => run(supabase.from('enrollments').delete().eq('course_id', c.id).eq('student_id', sid))}>×</button>
                     </li>
                   ))}
                   {c.students.length === 0 && <li className="text-sm text-muted">No students yet.</li>}
@@ -106,7 +106,7 @@ export default function AdminPanel({ courses, users }: { courses: AdminCourse[];
                     {[...c.slots].sort((a, b) => a.weekday - b.weekday || a.start.localeCompare(b.start)).map((sl) => (
                       <li key={sl.id} className="flex items-center gap-1 rounded-full border border-rule px-2.5 py-0.5 text-xs">
                         {DAYS[sl.weekday]} {sl.start} · {sl.minutes} min
-                        <button aria-label={`Remove ${DAYS[sl.weekday]} ${sl.start} slot`} className="font-bold text-muted hover:text-[#b42a2a]" onClick={() => run(supabase.from('course_slots').delete().eq('id', sl.id))}>×</button>
+                        <button aria-label={`Remove ${DAYS[sl.weekday]} ${sl.start} slot`} className="btn-icon" onClick={() => run(supabase.from('course_slots').delete().eq('id', sl.id))}>×</button>
                       </li>
                     ))}
                     {c.slots.length === 0 && <li className="text-sm text-muted">No timetable yet.</li>}
@@ -137,7 +137,7 @@ export default function AdminPanel({ courses, users }: { courses: AdminCourse[];
       </section>
 
       <section>
-        <h2 className="mb-1 font-[family-name:var(--font-display)] text-3xl font-semibold">People</h2>
+        <h2 className="mb-1 font-[family-name:var(--font-display)] text-2xl font-semibold">People</h2>
         <p className="mb-3 text-sm text-muted">Students sign up on their own. Promote someone to teacher here.</p>
         <div className="overflow-x-auto card">
           <table className="w-full min-w-max text-sm">
@@ -161,7 +161,7 @@ export default function AdminPanel({ courses, users }: { courses: AdminCourse[];
                     {u.face ? (
                       <span className="flex items-center gap-3">
                         <span style={{ color: '#0f8a63' }}>Enrolled</span>
-                        <button className="font-semibold text-[#b42a2a] underline" onClick={() => window.confirm(`Delete the face data of ${u.name}?`) && run(supabase.from('face_templates').delete().eq('student_id', u.id))}>Delete</button>
+                        <button className="btn-link is-danger" onClick={() => window.confirm(`Delete the face data of ${u.name}?`) && run(supabase.from('face_templates').delete().eq('student_id', u.id))}>Delete</button>
                       </span>
                     ) : (
                       <span className="text-muted">None</span>

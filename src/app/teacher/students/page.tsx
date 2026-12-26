@@ -7,6 +7,7 @@ import { getSettings } from '@/lib/settings'
 import { getViewer, HOME } from '@/lib/roles'
 import { tally, type Status } from '@/lib/stats'
 import { Icon } from '@/components/Icon'
+import SectionNav from '@/components/SectionNav'
 
 type SP = { q?: string }
 
@@ -39,18 +40,18 @@ async function Students({ searchParams }: { searchParams: Promise<SP> }): Promis
   }
   const needle = (q ?? '').trim().toLowerCase()
   const list = [...people.values()].filter((p) => !needle || [p.name, p.roll, p.code].some((x) => x?.toLowerCase().includes(needle))).sort((a, b) => a.name.localeCompare(b.name))
-  const field = 'rounded-lg border border-rule bg-white px-3 py-2 text-sm focus:border-brass focus:outline-none'
+  const field = 'field'
 
   return (
     <div className="space-y-5">
       <div>
-        <h1 className="font-[family-name:var(--font-display)] text-6xl leading-none">All students</h1>
+        <h1 className="font-[family-name:var(--font-display)] text-4xl leading-tight sm:text-5xl">All students</h1>
         <p className="mt-2 text-muted">{people.size} registered. Open a student to see their full attendance history.</p>
       </div>
       <form method="get" className="card flex flex-wrap items-end gap-3 p-4">
         <label className="min-w-56 flex-1 text-sm font-medium">Search by name, roll number or code<input type="search" name="q" defaultValue={q ?? ''} placeholder="e.g. Hira or FA-00008" className={`${field} mt-1 block w-full`} /></label>
-        <button className="btn-primary px-4 py-2 text-sm">Search</button>
-        {q && <Link href="/teacher/students" className="text-sm font-semibold underline decoration-brass underline-offset-4">Clear</Link>}
+        <button className="btn-primary">Search</button>
+        {q && <Link href="/teacher/students" className="btn-link">Clear</Link>}
       </form>
       <div className="card overflow-x-auto">
         <table className="w-full min-w-max text-sm">
@@ -85,11 +86,8 @@ async function Students({ searchParams }: { searchParams: Promise<SP> }): Promis
 export default function StudentsPage(props: { searchParams: Promise<SP> }) {
   return (
     <main className="mx-auto w-full max-w-6xl flex-1 px-4 pb-16">
-      <nav className="flex flex-wrap gap-4 text-sm font-semibold">
-        <Link href="/teacher" className="underline decoration-brass underline-offset-4">My classes</Link>
-        <Link href="/teacher/dashboard" className="underline decoration-brass underline-offset-4">Daily attendance</Link>
-      </nav>
-      <div className="mt-3">
+      <SectionNav />
+      <div className="mt-5">
         <Suspense fallback={<p className="text-muted">Loading…</p>}>
           <Students searchParams={props.searchParams} />
         </Suspense>

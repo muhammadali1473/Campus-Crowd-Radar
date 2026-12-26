@@ -20,7 +20,7 @@ async function Dashboard(): Promise<React.ReactNode> {
   if (!STUDENT_PORTAL) {
     return (
       <div className="mx-auto w-full max-w-3xl space-y-4 px-4 pb-16">
-        <h1 className="font-[family-name:var(--font-display)] text-6xl leading-none">Coming soon</h1>
+        <h1 className="font-[family-name:var(--font-display)] text-4xl leading-tight sm:text-5xl">Coming soon</h1>
         <p className="max-w-xl text-lg leading-relaxed text-muted">Attendance is taken by your teacher&apos;s camera. A page where you can check your own attendance is on its way.</p>
         <p className="card inline-block px-4 py-3 text-sm">Your attendance ID: <span className="font-semibold tabular-nums">{v.code ?? '-'}</span></p>
       </div>
@@ -40,14 +40,14 @@ async function Dashboard(): Promise<React.ReactNode> {
   return (
     <div className="mx-auto w-full max-w-6xl space-y-6 px-4 pb-16">
       <div>
-        <h1 className="font-[family-name:var(--font-display)] text-6xl leading-none">Hello, {v.name.split(' ')[0]}</h1>
+        <h1 className="font-[family-name:var(--font-display)] text-4xl leading-tight sm:text-5xl">Hello, {v.name.split(' ')[0]}</h1>
         <p className="mt-2 text-muted">Your attendance across all courses.</p>
       </div>
 
       <section className="card flex flex-wrap items-center justify-between gap-4 p-4">
         <div>
           <p className="text-sm text-muted">Your attendance ID</p>
-          <p className="font-[family-name:var(--font-display)] text-5xl leading-none tabular-nums">{v.code ?? '-'}</p>
+          <p className="font-[family-name:var(--font-display)] text-4xl leading-none tabular-nums">{v.code ?? '-'}</p>
         </div>
         <dl className="text-sm">
           <div className="flex gap-2"><dt className="text-muted">Name</dt><dd className="font-semibold">{v.name}</dd></div>
@@ -68,7 +68,7 @@ async function Dashboard(): Promise<React.ReactNode> {
         ) : (
           <div className="flex flex-wrap items-center justify-between gap-3">
             <p className="font-medium">You have not enrolled your face yet. The class camera cannot mark you present until you do.</p>
-            <Link href="/student/enrol" className="btn-primary px-4 py-2 text-sm "><Icon name="scan" size={16} />Enrol my face</Link>
+            <Link href="/student/enrol" className="btn-primary"><Icon name="scan" size={16} />Enrol my face</Link>
           </div>
         )}
       </section>
@@ -83,7 +83,7 @@ async function Dashboard(): Promise<React.ReactNode> {
             <section key={c.id} className="card p-4">
               <h2 className="font-[family-name:var(--font-display)] text-2xl font-semibold leading-tight">{c.name}</h2>
               <p className="text-sm text-muted">{c.code}</p>
-              <p className="mt-3 font-[family-name:var(--font-display)] text-6xl leading-none tabular-nums" style={{ color: low ? '#b42a2a' : undefined }}>{t.pct === null ? '–' : `${t.pct}%`}</p>
+              <p className="mt-3 font-[family-name:var(--font-display)] text-4xl leading-tight sm:text-5xl tabular-nums" style={{ color: low ? '#b42a2a' : undefined }}>{t.pct === null ? '–' : `${t.pct}%`}</p>
               <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-rule" role="progressbar" aria-label={`${c.name} attendance`} aria-valuenow={t.pct ?? 0} aria-valuemin={0} aria-valuemax={100}>
                 <div className="h-full rounded-full" style={{ width: `${t.pct ?? 0}%`, background: low ? '#b42a2a' : '#0f8a63' }} />
               </div>

@@ -1,11 +1,11 @@
 import { Suspense } from 'react'
 import { connection } from 'next/server'
-import Link from 'next/link'
 import { redirect } from 'next/navigation'
 import { createClient } from '@/lib/supabase/server'
 import { getViewer, HOME } from '@/lib/roles'
 import { Icon, type IconName } from '@/components/Icon'
 import AdminPanel, { type AdminCourse, type AdminUser } from '@/components/AdminPanel'
+import SectionNav from '@/components/SectionNav'
 
 async function Dashboard(): Promise<React.ReactNode> {
   await connection()
@@ -41,7 +41,7 @@ async function Dashboard(): Promise<React.ReactNode> {
         {([['Students', studentCount, 'users'], ['Faces enrolled', people.filter((p) => p.role === 'student' && p.face).length, 'scan'], ['Classes held', sessions ?? 0, 'book'], ['Attendance records', marks ?? 0, 'check']] as [string, number, IconName][]).map(([l, n, ic]) => (
           <div key={l} className="card p-4">
             <p className="flex items-center gap-2 text-sm text-muted"><Icon name={ic} size={15} className="text-brass" />{l}</p>
-            <p className="mt-1 font-[family-name:var(--font-display)] text-5xl leading-none tabular-nums">{n}</p>
+            <p className="mt-1 font-[family-name:var(--font-display)] text-4xl leading-none tabular-nums">{n}</p>
           </div>
         ))}
       </div>
@@ -54,12 +54,8 @@ export default function AdminPage() {
   return (
     <main className="flex-1">
       <div className="mx-auto w-full max-w-6xl px-4 pb-4">
-        <h1 className="font-[family-name:var(--font-display)] text-6xl leading-none">Administration</h1>
-        <p className="mt-3 flex flex-wrap gap-4 text-sm font-semibold">
-          <Link href="/teacher" className="underline decoration-brass underline-offset-4">Classes and classroom screen</Link>
-          <Link href="/teacher/dashboard" className="underline decoration-brass underline-offset-4">Daily attendance</Link>
-          <Link href="/teacher/settings" className="underline decoration-brass underline-offset-4">Settings</Link>
-        </p>
+        <h1 className="font-[family-name:var(--font-display)] text-4xl leading-tight sm:text-5xl">Administration</h1>
+        <div className="mt-3"><SectionNav admin /></div>
       </div>
       <Suspense fallback={<p className="mx-auto max-w-6xl px-4 text-muted">Loading…</p>}>
         <Dashboard />

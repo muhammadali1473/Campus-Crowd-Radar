@@ -108,7 +108,7 @@ export default function FaceEnroll() {
         <span>I agree to let this app turn my face into a list of numbers to mark my attendance. The photo is not saved. I can delete this data at any time.</span>
       </label>
       {error && <p role="alert" className="text-sm font-medium text-[#b42a2a]">{error}</p>}
-      <button disabled={!consent || active} onClick={start} className="btn-primary px-5 py-2.5 ">
+      <button disabled={!consent || active} onClick={start} className="btn-primary">
         {active ? 'Scanning…' : 'Start scan'}
       </button>
     </div>

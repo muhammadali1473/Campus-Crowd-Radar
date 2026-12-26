@@ -11,7 +11,7 @@ export default function SettingsForm({ initial, canEdit }: { initial: Settings; 
   const [blink, setBlink] = useState(initial.requireBlink)
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null)
   const [busy, setBusy] = useState(false)
-  const field = 'mt-1 w-28 rounded-lg border border-rule bg-white px-3 py-2 text-sm focus:border-brass focus:outline-none disabled:bg-paper disabled:text-muted'
+  const field = 'field mt-1.5 mb-1 block w-32'
 
   async function save(e: React.FormEvent) {
     e.preventDefault()
@@ -42,7 +42,7 @@ export default function SettingsForm({ initial, canEdit }: { initial: Settings; 
       </div>
       {canEdit ? (
         <div className="flex flex-wrap items-center gap-3">
-          <button disabled={busy} className="btn-primary px-4 py-2 text-sm">{busy ? 'Saving…' : 'Save settings'}</button>
+          <button disabled={busy} className="btn-primary">{busy ? 'Saving…' : 'Save settings'}</button>
           {msg && <p role="status" className="text-sm font-medium" style={{ color: msg.ok ? '#0f8a63' : '#b42a2a' }}>{msg.text}</p>}
         </div>
       ) : (

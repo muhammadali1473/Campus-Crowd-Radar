@@ -18,8 +18,8 @@ async function Guard(): Promise<React.ReactNode> {
 export default function KioskPage() {
   return (
     <main className="mx-auto w-full max-w-6xl flex-1 px-4 pb-16">
-      <Link href="/teacher" className="text-sm font-semibold underline decoration-brass underline-offset-4">Back to my classes</Link>
-      <h1 className="mb-4 mt-3 font-[family-name:var(--font-display)] text-6xl leading-none">Classroom screen</h1>
+      <Link href="/teacher" className="btn-link">Back to my classes</Link>
+      <h1 className="mb-4 mt-3 font-[family-name:var(--font-display)] text-4xl leading-tight sm:text-5xl">Classroom screen</h1>
       <Suspense fallback={<p className="text-muted">Loading…</p>}>
         <Guard />
       </Suspense>

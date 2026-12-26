@@ -194,9 +194,9 @@ export default function Kiosk({ sessionId, courseId, courseName, startsAt, close
           )}
         </div>
         <div className="mt-3 flex flex-wrap items-center gap-3">
-          {!closed && camera !== 'on' && <button disabled={camera === 'loading'} onClick={startCamera} className="btn-primary px-4 py-2 "><Icon name="camera" size={16} />Start camera</button>}
-          {camera === 'on' && <button onClick={stopCamera} className="flex items-center gap-2 rounded-lg border border-rule bg-white px-4 py-2 font-semibold hover:border-ink"><Icon name="x" size={16} />Stop camera</button>}
-          {!closed && <button onClick={closeClass} className="flex items-center gap-2 rounded-lg border border-[#b42a2a] px-4 py-2 font-semibold text-[#b42a2a] hover:bg-[#b42a2a] hover:text-white"><Icon name="lock" size={16} />Close class</button>}
+          {!closed && camera !== 'on' && <button disabled={camera === 'loading'} onClick={startCamera} className="btn-primary"><Icon name="camera" size={16} />Start camera</button>}
+          {camera === 'on' && <button onClick={stopCamera} className="btn-secondary"><Icon name="x" size={16} />Stop camera</button>}
+          {!closed && <button onClick={closeClass} className="btn-danger"><Icon name="lock" size={16} />Close class</button>}
           {!closed && (
             <label className="flex items-center gap-2 text-sm">
               <input type="checkbox" checked={requireBlink} disabled={camera === 'on'} onChange={(e) => { setRequireBlink(e.target.checked); verifier.current.setRequireBlink(e.target.checked) }} />
@@ -211,7 +211,7 @@ export default function Kiosk({ sessionId, courseId, courseName, startsAt, close
       </section>
 
       <section aria-label="Roster">
-        <h2 className="font-[family-name:var(--font-display)] text-3xl font-semibold leading-tight">{courseName}</h2>
+        <h2 className="font-[family-name:var(--font-display)] text-2xl leading-tight">{courseName}</h2>
         <p className="text-sm text-muted">Started {clock(startsAt)} · {closed ? 'closed' : live ? 'live' : 'connecting'}</p>
         <p className="mt-2 flex flex-wrap gap-x-4 text-sm font-semibold">
           <span style={{ color: STATUS_COLOR.present }}>Present {counts.present}</span>

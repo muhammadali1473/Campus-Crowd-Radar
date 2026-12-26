@@ -43,10 +43,10 @@ async function Report({ params }: { params: Promise<{ id: string }> }): Promise<
     <div className="space-y-5">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h1 className="font-[family-name:var(--font-display)] text-6xl leading-none">{course.name}</h1>
+          <h1 className="font-[family-name:var(--font-display)] text-4xl leading-tight sm:text-5xl">{course.name}</h1>
           <p className="mt-1 text-muted">{course.kind === 'lab' ? 'Lab' : 'Theory'} · {course.code}{course.room ? ` · Room ${course.room}` : ''} · {(course.teacher as unknown as { full_name: string } | null)?.full_name ?? 'no teacher'} · {list.length} classes held · {students.length} students</p>
         </div>
-        <a href={`/api/export?course=${course.id}`} className="flex items-center gap-2 rounded-lg border border-rule bg-white px-3.5 py-2 text-sm font-semibold hover:border-ink"><Icon name="download" size={15} />Download CSV</a>
+        <a href={`/api/export?course=${course.id}`} className="btn-secondary"><Icon name="download" size={15} />Download CSV</a>
       </div>
 
       {low.length > 0 && (
