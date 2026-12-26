@@ -59,3 +59,22 @@ export function longDate(key: string): string {
 export function clockSec(iso: string): string {
   return new Intl.DateTimeFormat('en-US', { hour: 'numeric', minute: '2-digit', second: '2-digit', timeZone: TZ }).format(new Date(iso))
 }
+
+const DAY3 = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
+
+// Weekly timetable as short text, e.g. "Mon, Wed 09:00 (1 hr)"; slots with the same time share a line.
+export function slotsText(slots: { weekday: number; start_time: string; minutes: number }[]): string {
+  const groups = new Map<string, number[]>()
+  for (const s of [...slots].sort((a, b) => a.weekday - b.weekday)) {
+    const key = `${s.start_time.slice(0, 5)}|${s.minutes}`
+    groups.set(key, [...(groups.get(key) ?? []), s.weekday])
+  }
+  return [...groups.entries()]
+    .map(([k, days]) => {
+      const [time, mins] = k.split('|')
+      const m = Number(mins)
+      const len = m % 60 === 0 ? `${m / 60} hr` : `${m} min`
+      return `${days.map((d) => DAY3[d]).join(', ')} ${time} (${len})`
+    })
+    .join(' · ')
+}

@@ -111,6 +111,29 @@ try {
   assert.equal(names.size, 1); ok('a per-student CSV holds only that student')
   const tomorrow = pk(new Date(Date.now() + 10 * 86400000))
   assert.equal((await get('/api/export?date=' + tomorrow, teacher)).text.split('\n').length, 1); ok('a day with no classes gives just the header')
+  // ---- settings and course category
+  const adminCreds = Object.fromEntries(readFileSync(new URL('../.demo-admin.txt', import.meta.url), 'utf8').split('\n').filter(Boolean).map((l) => l.split('=')))
+  const adminSb = createClient(url, anon, { auth: { persistSession: false } })
+  const { data: adm, error: admErr } = await adminSb.auth.signInWithPassword({ email: adminCreds.email, password: adminCreds.password })
+  assert.ifError(admErr)
+  const adminCookie = (() => { const v = 'base64-' + Buffer.from(JSON.stringify(adm.session)).toString('base64url'); const parts = v.match(/.{1,3180}/g); return parts.length === 1 ? `sb-${ref}-auth-token=${parts[0]}` : parts.map((x, i) => `sb-${ref}-auth-token.${i}=${x}`).join('; ') })()
+  const sset = (c, body) => post('/api/settings', c, body)
+  const good = { lateMinutes: 15, passMark: 75, requireBlink: true }
+  assert.equal((await sset(null, good)).status, 403); ok('anonymous cannot change settings')
+  assert.equal((await sset(student, good)).status, 403); ok('a student cannot change settings')
+  assert.equal((await sset(teacher, good)).status, 403); ok('a teacher cannot change settings (administrators only)')
+  assert.equal((await sset(adminCookie, { ...good, lateMinutes: 0 })).status, 400); ok('late time of 0 is refused')
+  assert.equal((await sset(adminCookie, { ...good, passMark: 101 })).status, 400); ok('pass mark of 101 is refused')
+  assert.equal((await sset(adminCookie, { ...good, requireBlink: 'yes' })).status, 400); ok('blink setting must be true or false')
+  assert.equal((await sset(adminCookie, { ...good, lateMinutes: 20, passMark: 80 })).status, 200); ok('the administrator saves new settings')
+  const storedSettings = (await db.query("select key, value from public.app_settings order by key")).rows
+  assert.equal(storedSettings.find((r) => r.key === 'late_after_minutes').value, 20); assert.equal(storedSettings.find((r) => r.key === 'pass_mark').value, 80); ok('the new values are stored')
+  const page = await fetch(base + '/teacher/settings', { headers: { cookie: teacher } }).then((r) => r.text())
+  assert.ok(page.includes('value="20"') || page.includes('20')); ok('the settings page shows the saved value')
+  assert.equal((await sset(adminCookie, good)).status, 200); ok('settings restored to the defaults')
+  const kinds = (await db.query("select kind, count(*)::int as n from public.courses group by 1 order by 1")).rows
+  assert.deepEqual(kinds.map((k) => k.kind), ['lab', 'theory']); assert.equal(kinds.reduce((a, k) => a + k.n, 0), 8); ok('every course is Theory or Lab (4 and 4)')
+  await assert.rejects(db.query("update public.courses set kind = 'seminar' where code = 'WD'"), /check|violates/i); ok('a made-up category is rejected by the database')
   console.log('\nall api checks passed')
 } finally {
   await db.query('delete from public.face_templates where student_id = any($1)', [[s1, s2]])

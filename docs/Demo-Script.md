@@ -32,6 +32,11 @@ My project does it by face. A student introduces themselves to the teacher's cam
 - **Student history** (click any name): full attendance by course and by date with scan times, and a CSV of that student.
 - The roll number is required when a new face registers.
 
+## Categories, settings and details
+- **My classes**: every course card shows Theory or Lab, code, students, teacher, room and the weekly timetable. The classroom screen shows the category and room of the running class.
+- **Settings** (`/teacher/settings`): late time, pass mark and blink default. Only the administrator can change them; a teacher can read them. The page also shows what the system holds (courses, students, faces, classes, records) and the fixed rules.
+- **Student page**: profile card with code, registration and consent dates, first and latest scan, and every course with its category.
+
 ## Say last (20 seconds)
 "No roll call, no proxy attendance. Register once, then it runs by itself.
 Face data is stored as numbers, not photos, with a consent box, and it can be deleted."

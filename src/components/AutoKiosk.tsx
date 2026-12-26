@@ -10,7 +10,7 @@ import { Icon, STATUS_ICON } from '@/components/Icon'
 
 type Rec = { status: Status; marked_at: string; method: string }
 type Student = { id: string; name: string; roll: string | null; code: string | null }
-type OpenSession = { id: string; course_id: string; starts_at: string; ends_at: string; name: string }
+type OpenSession = { id: string; course_id: string; starts_at: string; ends_at: string; name: string; kind: string; room: string | null }
 type Course = { id: string; name: string }
 type Banner = { title: string; sub: string; color: string }
 
@@ -23,7 +23,7 @@ function coursesText(map: Record<string, string[]>, id: string): string {
 const SAMPLES = 3
 const PROMPTS = ['Look straight at the camera', 'Turn your head a little to the left', 'Turn your head a little to the right']
 
-export default function AutoKiosk() {
+export default function AutoKiosk({ defaultBlink = true }: { defaultBlink?: boolean }) {
   const supabase = useMemo(() => createClient(), [])
   const video = useRef<HTMLVideoElement>(null)
   const overlay = useRef<HTMLCanvasElement>(null)
@@ -43,7 +43,7 @@ export default function AutoKiosk() {
   const [roster, setRoster] = useState<Student[]>([])
   const [records, setRecords] = useState<Record<string, Rec>>({})
   const [camera, setCamera] = useState<'off' | 'loading' | 'on'>('off')
-  const [requireBlink, setRequireBlink] = useState(true)
+  const [requireBlink, setRequireBlink] = useState(defaultBlink)
   const [banner, setBanner] = useState<Banner | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [live, setLive] = useState(false)
@@ -97,8 +97,8 @@ export default function AutoKiosk() {
   // ---- timetable sync: opens the class that is due, closes the ones that ended
   const sync = useCallback(async () => {
     await supabase.rpc('sync_sessions')
-    const { data } = await supabase.from('class_sessions').select('id,course_id,starts_at,ends_at,courses(name)').eq('status', 'open').order('starts_at', { ascending: false })
-    const list: OpenSession[] = (data ?? []).map((s) => ({ id: s.id, course_id: s.course_id, starts_at: s.starts_at, ends_at: s.ends_at, name: (s.courses as unknown as { name: string })?.name ?? 'Class' }))
+    const { data } = await supabase.from('class_sessions').select('id,course_id,starts_at,ends_at,courses(name,kind,room)').eq('status', 'open').order('starts_at', { ascending: false })
+    const list: OpenSession[] = (data ?? []).map((s) => ({ id: s.id, course_id: s.course_id, starts_at: s.starts_at, ends_at: s.ends_at, name: (s.courses as unknown as { name: string })?.name ?? 'Class', kind: (s.courses as unknown as { kind: string })?.kind ?? 'theory', room: (s.courses as unknown as { room: string | null })?.room ?? null }))
     setSessions(list)
     setActiveId((cur) => (cur && list.some((s) => s.id === cur) ? cur : list[0]?.id ?? null))
   }, [supabase])
@@ -612,7 +612,7 @@ export default function AutoKiosk() {
         <div>
           <h2 className="font-[family-name:var(--font-display)] text-4xl leading-tight">{active ? active.name : 'Waiting for a class'}</h2>
           <p className="text-sm text-muted">
-            {active ? `${clock(active.starts_at)} to ${clock(active.ends_at)} · ${live ? 'live' : 'connecting'}` : 'Classes open and close by themselves from the timetable.'}
+            {active ? `${active.kind === 'lab' ? 'Lab' : 'Theory'}${active.room ? ` · Room ${active.room}` : ''} · ${clock(active.starts_at)} to ${clock(active.ends_at)} · ${live ? 'live' : 'connecting'}` : 'Classes open and close by themselves from the timetable.'}
           </p>
           {!active && courses.length > 0 && (
             <button onClick={startNow} className="btn-primary mt-3 px-4 py-2 text-sm"><Icon name="play" size={14} />Start {courses.find((c) => c.id === regCourse)?.name ?? 'class'} now</button>

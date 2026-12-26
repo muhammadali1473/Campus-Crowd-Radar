@@ -6,7 +6,7 @@ import { createClient } from '@/lib/supabase/client'
 
 export type AdminUser = { id: string; name: string; roll: string | null; code: string | null; role: 'student' | 'teacher' | 'admin'; face: boolean }
 export type Slot = { id: string; weekday: number; start: string; minutes: number }
-export type AdminCourse = { id: string; code: string; name: string; teacherId: string | null; students: string[]; slots: Slot[] }
+export type AdminCourse = { id: string; code: string; name: string; kind: string; room: string | null; teacherId: string | null; students: string[]; slots: Slot[] }
 
 const DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
 
@@ -20,6 +20,7 @@ export default function AdminPanel({ courses, users }: { courses: AdminCourse[];
   const [code, setCode] = useState('')
   const [name, setName] = useState('')
   const [teacher, setTeacher] = useState('')
+  const [kind, setKind] = useState('theory')
   const [slotDay, setSlotDay] = useState('1')
   const [slotTime, setSlotTime] = useState('09:00')
   const [slotMinutes, setSlotMinutes] = useState('60')
@@ -51,7 +52,7 @@ export default function AdminPanel({ courses, users }: { courses: AdminCourse[];
           className="mb-4 flex flex-wrap items-end gap-2"
           onSubmit={(e) => {
             e.preventDefault()
-            run(supabase.from('courses').insert({ code, name, teacher_id: teacher || null }))
+            run(supabase.from('courses').insert({ code, name, kind, teacher_id: teacher || null }))
             setCode('')
             setName('')
           }}
@@ -63,6 +64,9 @@ export default function AdminPanel({ courses, users }: { courses: AdminCourse[];
               <option value="">Not assigned</option>
               {teachers.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
             </select>
+          </label>
+          <label className="text-sm font-medium">Category
+            <select className={`${field} mt-1 block`} value={kind} onChange={(e) => setKind(e.target.value)}><option value="theory">Theory</option><option value="lab">Lab</option></select>
           </label>
           <button className={btn}>Add course</button>
         </form>
@@ -80,6 +84,12 @@ export default function AdminPanel({ courses, users }: { courses: AdminCourse[];
                     <option value="">No teacher</option>
                     {teachers.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
                   </select>
+                </div>
+                <div className="mt-3 flex flex-wrap items-center gap-2">
+                  <select aria-label={`Category for ${c.name}`} className={field} value={c.kind} onChange={(e) => run(supabase.from('courses').update({ kind: e.target.value }).eq('id', c.id))}>
+                    <option value="theory">Theory</option><option value="lab">Lab</option>
+                  </select>
+                  <input aria-label={`Room for ${c.name}`} className={`${field} w-36`} placeholder="Room, e.g. CS-3" defaultValue={c.room ?? ''} onBlur={(e) => { const v = e.target.value.trim() || null; if (v !== c.room) run(supabase.from('courses').update({ room: v }).eq('id', c.id)) }} />
                 </div>
                 <ul className="mt-3 flex flex-wrap gap-1.5">
                   {c.students.map((sid) => (

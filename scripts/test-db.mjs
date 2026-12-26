@@ -64,7 +64,8 @@ try {
 
   // closing marks everyone else absent
   const closed = await teacher.rpc('close_session', { p_session: sessionId })
-  assert.equal(closed.data, 8); ok('closing the class marks the 8 unscanned students absent')
+  const enrolledWd = (await db.query('select count(*)::int as n from public.enrollments where course_id = $1', [courseId])).rows[0].n
+  assert.equal(closed.data, enrolledWd - 2); ok(`closing the class marks the ${enrolledWd - 2} unscanned students absent (${enrolledWd} enrolled, 2 scanned)`)
   const after = await teacher.rpc('mark_attendance', { p_session: sessionId, p_student: ids['student03@attendance.demo'], p_method: 'face' })
   assert.ok(after.error); ok('face scan after closing is refused')
 
@@ -98,7 +99,8 @@ try {
     await db.query("update public.class_sessions set ends_at = now() - interval '1 minute' where slot_id = $1", [slot])
     await teacher.rpc('sync_sessions')
     const closedNow = await db.query("select s.status, (select count(*)::int from public.attendance a where a.session_id = s.id and a.status = 'absent') as absent from public.class_sessions s where s.slot_id = $1", [slot])
-    assert.equal(closedNow.rows[0].status, 'closed'); assert.equal(closedNow.rows[0].absent, 10); ok('finished class closes by itself and marks all 10 absent')
+    assert.equal(closedNow.rows[0].status, 'closed'); const enrolledIs = (await db.query('select count(*)::int as n from public.enrollments where course_id = $1', [dbsId])).rows[0].n
+    assert.equal(closedNow.rows[0].absent, enrolledIs); ok(`finished class closes by itself and marks all ${enrolledIs} absent`)
   } finally {
     await db.query('delete from public.class_sessions where slot_id = $1', [slot])
     await db.query('delete from public.course_slots where id = $1', [slot])
@@ -116,6 +118,27 @@ try {
   } finally {
     await db.query('delete from public.face_templates where student_id = $1', [ids['student05@attendance.demo']])
   }
+  // ---- the late time comes from the settings table
+  await db.query("update public.app_settings set value = '5'::jsonb where key = 'late_after_minutes'")
+  const { rows: pai } = await db.query("select id from public.courses where code = 'PAI'")
+  const ls2 = (await teacher.from('class_sessions').insert({ course_id: pai[0].id }).select('id').single()).data.id
+  try {
+    await db.query("update public.class_sessions set starts_at = now() - interval '8 minutes' where id = $1", [ls2])
+    const lateNow = await teacher.rpc('mark_attendance', { p_session: ls2, p_student: ids['student06@attendance.demo'], p_method: 'face' })
+    assert.equal(lateNow.data, 'late'); ok('with the late time set to 5 minutes, a scan after 8 minutes is Late')
+    await db.query("update public.app_settings set value = '15'::jsonb where key = 'late_after_minutes'")
+    const onTime = await teacher.rpc('mark_attendance', { p_session: ls2, p_student: ids['student07@attendance.demo'], p_method: 'face' })
+    assert.equal(onTime.data, 'present'); ok('with the late time back at 15 minutes, a scan after 8 minutes is Present')
+  } finally {
+    await db.query("update public.app_settings set value = '15'::jsonb where key = 'late_after_minutes'")
+    await db.query('delete from public.class_sessions where id = $1', [ls2])
+  }
+  const stuWrite = await student.from('app_settings').update({ value: 1 }).eq('key', 'pass_mark').select()
+  assert.equal(stuWrite.data?.length ?? 0, 0); ok('a student cannot change a setting directly')
+  assert.equal((await anonymous.from('app_settings').select('key')).data?.length ?? 0, 0); ok('anonymous cannot read the settings')
+  const info = await teacher.rpc('my_face_info')
+  assert.ifError(info.error); assert.ok(Array.isArray(info.data)); ok('teacher can read when faces were registered (no face data)')
+  assert.ok((await anonymous.rpc('my_face_info')).error); ok('anonymous cannot read face registration info')
   console.log('\nall database checks passed')
 } finally {
   if (sessionId) await db.query('delete from public.class_sessions where id = $1', [sessionId])

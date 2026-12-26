@@ -36,6 +36,32 @@ create table if not exists public.courses (
   created_at timestamptz not null default now()
 );
 
+-- course category (theory or lab) and room, shown on every course card
+alter table public.courses add column if not exists kind text not null default 'theory';
+alter table public.courses drop constraint if exists courses_kind_check;
+alter table public.courses add constraint courses_kind_check check (kind in ('theory','lab'));
+alter table public.courses add column if not exists room text;
+update public.courses set kind = 'lab' where name ilike '%lab%' and kind = 'theory';
+
+-- department settings: one row per setting, everyone signed in can read, only an admin can change
+create table if not exists public.app_settings (
+  key text primary key,
+  value jsonb not null,
+  updated_at timestamptz not null default now()
+);
+insert into public.app_settings(key, value) values
+  ('late_after_minutes', '15'::jsonb), ('pass_mark', '75'::jsonb), ('require_blink', 'true'::jsonb)
+on conflict (key) do nothing;
+alter table public.app_settings enable row level security;
+drop policy if exists "settings read" on public.app_settings;
+create policy "settings read" on public.app_settings for select using (auth.uid() is not null);
+drop policy if exists "settings admin write" on public.app_settings;
+create policy "settings admin write" on public.app_settings for all using (public.is_admin()) with check (public.is_admin());
+create or replace function public.setting_int(p_key text, p_default int) returns int
+language sql stable security definer set search_path = public as $$
+  select coalesce((select (value #>> '{}')::int from public.app_settings where key = p_key), p_default);
+$$;
+
 create table if not exists public.enrollments (
   course_id uuid not null references public.courses(id) on delete cascade,
   student_id uuid not null references public.profiles(id) on delete cascade,
@@ -178,7 +204,7 @@ begin
   end if;
 
   if s.status <> 'open' then raise exception 'class is closed'; end if;
-  v_status := case when now() > s.starts_at + interval '15 minutes' then 'late' else 'present' end;
+  v_status := case when now() > s.starts_at + make_interval(mins => public.setting_int('late_after_minutes', 15)) then 'late' else 'present' end;
   insert into public.attendance(session_id, student_id, status, method, confidence)
   values (p_session, p_student, v_status, 'face', p_confidence)
   on conflict (session_id, student_id) do nothing;
@@ -297,6 +323,20 @@ begin
 end $$;
 revoke execute on function public.my_face_gallery() from public, anon;
 grant execute on function public.my_face_gallery() to authenticated;
+
+-- When each of the caller's students registered their face and agreed to it (no face data).
+create or replace function public.my_face_info() returns table(student_id uuid, consent_at timestamptz, updated_at timestamptz)
+language plpgsql stable security definer set search_path = public as $$
+begin
+  if auth.uid() is null then raise exception 'not allowed'; end if;
+  return query
+    select f.student_id, f.consent_at, f.updated_at from public.face_templates f
+    where public.is_admin() or exists (
+      select 1 from public.enrollments e join public.courses c on c.id = e.course_id
+      where e.student_id = f.student_id and c.teacher_id = auth.uid());
+end $$;
+revoke execute on function public.my_face_info() from public, anon;
+grant execute on function public.my_face_info() to authenticated;
 
 -- Which of the caller's students have a registered face (ids only, never the face data).
 create or replace function public.my_face_ids() returns setof uuid

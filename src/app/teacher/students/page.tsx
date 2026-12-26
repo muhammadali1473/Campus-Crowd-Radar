@@ -3,8 +3,9 @@ import Link from 'next/link'
 import { connection } from 'next/server'
 import { redirect } from 'next/navigation'
 import { createClient } from '@/lib/supabase/server'
+import { getSettings } from '@/lib/settings'
 import { getViewer, HOME } from '@/lib/roles'
-import { MIN_PERCENT, tally, type Status } from '@/lib/stats'
+import { tally, type Status } from '@/lib/stats'
 import { Icon } from '@/components/Icon'
 
 type SP = { q?: string }
@@ -16,6 +17,7 @@ async function Students({ searchParams }: { searchParams: Promise<SP> }): Promis
   if (v.role === 'student') redirect(HOME.student)
   const { q } = await searchParams
   const supabase = await createClient()
+  const { passMark } = await getSettings()
   await supabase.rpc('close_overdue_sessions')
 
   const [{ data: enr }, { data: att }, { data: faces }] = await Promise.all([
@@ -60,7 +62,7 @@ async function Students({ searchParams }: { searchParams: Promise<SP> }): Promis
           <tbody>
             {list.map((p) => {
               const t = tally(marks.get(p.id) ?? [])
-              const low = t.pct !== null && t.pct < MIN_PERCENT
+              const low = t.pct !== null && t.pct < passMark
               return (
                 <tr key={p.id} className="border-b border-rule last:border-0">
                   <th scope="row" className="px-3 py-2 text-left font-semibold"><Link href={`/teacher/student/${p.id}`} className="hover:text-brass hover:underline">{p.name}</Link></th>

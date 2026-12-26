@@ -3,9 +3,10 @@ import Link from 'next/link'
 import { connection } from 'next/server'
 import { notFound, redirect } from 'next/navigation'
 import { createClient } from '@/lib/supabase/server'
+import { getSettings } from '@/lib/settings'
 import { getViewer, HOME } from '@/lib/roles'
 import { Icon } from '@/components/Icon'
-import { MIN_PERCENT, shortDate, STATUS_COLOR, tally, type Status } from '@/lib/stats'
+import { shortDate, STATUS_COLOR, tally, type Status } from '@/lib/stats'
 
 const MARK: Record<Status, string> = { present: 'P', late: 'L', absent: 'A' }
 
@@ -16,9 +17,10 @@ async function Report({ params }: { params: Promise<{ id: string }> }): Promise<
   if (!v) redirect(`/login?next=/teacher/course/${id}`)
   if (v.role === 'student') redirect(HOME.student)
   const supabase = await createClient()
+  const { passMark } = await getSettings()
   await supabase.rpc('close_overdue_sessions')
 
-  const { data: course } = await supabase.from('courses').select('id,code,name').eq('id', id).maybeSingle()
+  const { data: course } = await supabase.from('courses').select('id,code,name,kind,room,teacher:profiles!courses_teacher_id_fkey(full_name)').eq('id', id).maybeSingle()
   if (!course) notFound()
   const [{ data: roster }, { data: sessions }] = await Promise.all([
     supabase.from('enrollments').select('profiles(id,full_name,roll_no,student_code)').eq('course_id', id),
@@ -35,21 +37,21 @@ async function Report({ params }: { params: Promise<{ id: string }> }): Promise<
     const marks = list.map((x) => cell.get(`${x.id}:${s.id}`))
     return { s, marks, t: tally(marks.filter((m): m is Status => !!m)) }
   })
-  const low = rows.filter((r) => r.t.pct !== null && r.t.pct < MIN_PERCENT)
+  const low = rows.filter((r) => r.t.pct !== null && r.t.pct < passMark)
 
   return (
     <div className="space-y-5">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <h1 className="font-[family-name:var(--font-display)] text-6xl leading-none">{course.name}</h1>
-          <p className="mt-1 text-muted">{course.code} · {list.length} classes held · {students.length} students</p>
+          <p className="mt-1 text-muted">{course.kind === 'lab' ? 'Lab' : 'Theory'} · {course.code}{course.room ? ` · Room ${course.room}` : ''} · {(course.teacher as unknown as { full_name: string } | null)?.full_name ?? 'no teacher'} · {list.length} classes held · {students.length} students</p>
         </div>
         <a href={`/api/export?course=${course.id}`} className="flex items-center gap-2 rounded-lg border border-rule bg-white px-3.5 py-2 text-sm font-semibold hover:border-ink"><Icon name="download" size={15} />Download CSV</a>
       </div>
 
       {low.length > 0 && (
         <p role="alert" className="rounded-lg border border-[#b42a2a] bg-white p-3 text-sm font-medium text-[#b42a2a]">
-          Below {MIN_PERCENT}%: {low.map((r) => `${r.s.full_name} (${r.t.pct}%)`).join(', ')}
+          Below {passMark}%: {low.map((r) => `${r.s.full_name} (${r.t.pct}%)`).join(', ')}
         </p>
       )}
 
@@ -69,7 +71,7 @@ async function Report({ params }: { params: Promise<{ id: string }> }): Promise<
                   <Link href={`/teacher/student/${s.id}`} className="hover:text-brass hover:underline">{s.full_name}</Link>
                   <span className="block text-xs font-normal text-muted">{[s.roll_no, s.student_code].filter(Boolean).join(' · ')}</span>
                 </th>
-                <td className="px-3 py-2 font-bold tabular-nums" style={{ color: t.pct !== null && t.pct < MIN_PERCENT ? '#b42a2a' : undefined }}>{t.pct === null ? '–' : `${t.pct}%`}</td>
+                <td className="px-3 py-2 font-bold tabular-nums" style={{ color: t.pct !== null && t.pct < passMark ? '#b42a2a' : undefined }}>{t.pct === null ? '–' : `${t.pct}%`}</td>
                 {marks.map((m, i) => (
                   <td key={i} className="px-2 py-2 text-center font-bold" style={{ color: m ? STATUS_COLOR[m] : undefined }} title={m}>{m ? MARK[m] : '·'}</td>
                 ))}

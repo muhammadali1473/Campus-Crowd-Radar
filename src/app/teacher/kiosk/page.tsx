@@ -4,13 +4,15 @@ import { connection } from 'next/server'
 import { redirect } from 'next/navigation'
 import { getViewer, HOME } from '@/lib/roles'
 import AutoKiosk from '@/components/AutoKiosk'
+import { getSettings } from '@/lib/settings'
 
 async function Guard(): Promise<React.ReactNode> {
   await connection()
   const v = await getViewer()
   if (!v) redirect('/login?next=/teacher/kiosk')
   if (v.role === 'student') redirect(HOME.student)
-  return <AutoKiosk />
+  const settings = await getSettings()
+  return <AutoKiosk defaultBlink={settings.requireBlink} />
 }
 
 export default function KioskPage() {
