@@ -381,3 +381,15 @@ begin
 end $$;
 revoke execute on function public.sync_sessions() from public, anon;
 grant execute on function public.sync_sessions() to authenticated;
+
+-- Teachers can create and manage their own courses (and their timetable), so a new teacher account can start
+-- registering students straight away. They still cannot touch anyone else's course.
+drop policy if exists "courses teacher insert" on public.courses;
+create policy "courses teacher insert" on public.courses for insert
+  with check (teacher_id = auth.uid() and exists (select 1 from public.profiles where id = auth.uid() and role in ('teacher','admin')));
+drop policy if exists "courses teacher update" on public.courses;
+create policy "courses teacher update" on public.courses for update
+  using (teacher_id = auth.uid()) with check (teacher_id = auth.uid());
+drop policy if exists "slots teacher write" on public.course_slots;
+create policy "slots teacher write" on public.course_slots for all
+  using (public.teaches(course_id)) with check (public.teaches(course_id));

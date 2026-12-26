@@ -33,7 +33,7 @@ const student = await cookieFor('student03@attendance.demo')
 const rnd = (seed) => { let s = seed; return () => (s = (s * 16807) % 2147483647) / 2147483647 }
 const faceVec = (seed) => { const r = rnd(seed); return Array.from({ length: 128 }, () => r() - 0.5) }
 const mine = [faceVec(101), faceVec(101), faceVec(101), faceVec(101), faceVec(101)]
-let createdUser, walkIn, signedUp
+let createdUser, walkIn, signedUp, ntStudent
 
 try {
   assert.equal((await post('/api/faces/register', null, { studentId: s1, descriptors: mine, consent: true })).status, 403); ok('anonymous cannot register a face')
@@ -168,10 +168,29 @@ try {
   assert.ifError((await newTeacher.auth.signInWithPassword({ email: newEmail, password: 'secret123' })).error); ok('the new teacher can sign in straight away')
   assert.equal(((await newTeacher.from('courses').select('id')).data ?? []).length, 0); ok('a new teacher sees no courses until the administrator assigns one')
   assert.equal(((await newTeacher.from('profiles').select('id').neq('id', signedUp)).data ?? []).length, 0); ok('a new teacher sees no other people')
+  // ---- a new teacher can create a course and register students on it
+  const ntSession = (await newTeacher.auth.getSession()).data.session
+  const ntCookie = (() => { const v = 'base64-' + Buffer.from(JSON.stringify(ntSession)).toString('base64url'); const parts = v.match(/.{1,3180}/g); return parts.length === 1 ? `sb-${ref}-auth-token=${parts[0]}` : parts.map((x, i) => `sb-${ref}-auth-token.${i}=${x}`).join('; ') })()
+  const myCourse = await newTeacher.from('courses').insert({ code: 'SIGNUPTEST1', name: 'Signup Test Course', kind: 'lab', room: 'T-1', teacher_id: signedUp }).select('id').single()
+  assert.ifError(myCourse.error); ok('a new teacher can create their own course')
+  assert.equal((await newTeacher.from('courses').insert({ code: 'SIGNUPTEST2', name: 'Not Mine', teacher_id: s1 }).select('id')).error !== null, true); ok('a teacher cannot create a course for someone else')
+  assert.equal((await newTeacher.from('courses').insert({ code: 'WD', name: 'Duplicate code', teacher_id: signedUp })).error?.code, '23505'); ok('a course code that is already used is refused')
+  const slotRes = await newTeacher.from('course_slots').insert({ course_id: myCourse.data.id, weekday: 1, start_time: '09:00', minutes: 60 })
+  assert.ifError(slotRes.error); ok('a teacher can add a class time to their own course')
+  assert.equal(((await newTeacher.from('courses').select('id')).data ?? []).length, 1); ok('the new teacher sees their own course and nobody else’s')
+  assert.equal((await newTeacher.from('courses').update({ name: 'Hacked' }).eq('id', web[0].id).select('id')).data?.length ?? 0, 0); ok('a teacher cannot change another teacher’s course')
+  assert.equal((await newTeacher.from('course_slots').insert({ course_id: web[0].id, weekday: 2, start_time: '10:00', minutes: 60 })).error !== null, true); ok('a teacher cannot add a class time to another teacher’s course')
+  const ntAdd = await post('/api/students', ntCookie, { fullName: 'Signup Student', rollNo: 'SIGNUP-001', courseId: myCourse.data.id })
+  assert.equal(ntAdd.status, 200, JSON.stringify(ntAdd.body)); ntStudent = ntAdd.body.student.id; ok('the new teacher adds a student to their course')
+  const ntFace = await post('/api/faces/register', ntCookie, { studentId: ntStudent, descriptors: [faceVec(909), faceVec(909), faceVec(909), faceVec(909), faceVec(909)], consent: true })
+  assert.equal(ntFace.status, 200, JSON.stringify(ntFace.body)); ok('the new teacher registers the student’s face (five samples)')
+  assert.equal((await post('/api/students', ntCookie, { fullName: 'Other Course', rollNo: 'SIGNUP-002', courseId: web[0].id })).status, 403); ok('the new teacher cannot add students to someone else’s course')
   console.log('\nall api checks passed')
 } finally {
   await db.query('delete from public.face_templates where student_id = any($1)', [[s1, s2]])
   if (walkIn) await createClient(url, process.env.SUPABASE_SERVICE_ROLE_KEY, { auth: { persistSession: false } }).auth.admin.deleteUser(walkIn)
+  await db.query("delete from public.courses where code like 'SIGNUPTEST%'")
+  if (ntStudent) await createClient(url, process.env.SUPABASE_SERVICE_ROLE_KEY, { auth: { persistSession: false } }).auth.admin.deleteUser(ntStudent)
   if (signedUp) await createClient(url, process.env.SUPABASE_SERVICE_ROLE_KEY, { auth: { persistSession: false } }).auth.admin.deleteUser(signedUp)
   if (createdUser) {
     const admin = createClient(url, process.env.SUPABASE_SERVICE_ROLE_KEY, { auth: { persistSession: false } })

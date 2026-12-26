@@ -10,6 +10,7 @@ import StartClassButton from '@/components/StartClassButton'
 import { Icon } from '@/components/Icon'
 import SectionNav from '@/components/SectionNav'
 import PageSkeleton from '@/components/PageSkeleton'
+import CourseCreator from '@/components/CourseCreator'
 import { closeOverdue } from '@/lib/sessions'
 
 async function Classes(): Promise<React.ReactNode> {
@@ -33,9 +34,15 @@ async function Classes(): Promise<React.ReactNode> {
         <p className="mt-2 text-muted">Open a class and each student is marked present as they face the camera.</p>
         <div className="mt-4 flex flex-wrap gap-3">
           <Link href="/teacher/kiosk" className="btn-primary"><Icon name="camera" size={16} />Open the classroom screen</Link>
+          {(courses ?? []).length > 0 && <CourseCreator teacherId={v.id} />}
         </div>
       </div>
-      {(courses ?? []).length === 0 && <p className="text-muted">No courses assigned to you yet. Ask the department admin.</p>}
+      {(courses ?? []).length === 0 && (
+        <div className="space-y-3">
+          <p className="text-muted">You have no courses yet. Create your first course below, then add students and register their faces on the classroom screen.</p>
+          <CourseCreator teacherId={v.id} startOpen />
+        </div>
+      )}
       <div className="grid gap-4 sm:grid-cols-2">
         {(courses ?? []).map((c) => {
           const o = openByCourse.get(c.id)
