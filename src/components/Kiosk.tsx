@@ -138,7 +138,7 @@ export default function Kiosk({ sessionId, courseId, courseName, startsAt, close
               const r = verifier.current.update(m.id, ear, now)
               color = '#c98a0b'
               seen = m.id
-              label = r.hits < 3 ? who : r.ok ? who : `${who}: blink to mark present`
+              label = r.hits < 3 ? who : r.ok ? who : `${who}: blink`
               if (r.ok) void mark(m.id, m.name, m.distance)
             }
           }
@@ -148,9 +148,10 @@ export default function Kiosk({ sessionId, courseId, courseName, startsAt, close
             ctx.strokeRect(b.x, b.y, b.width, b.height)
             const w = ctx.measureText(label).width + 12
             ctx.fillStyle = color
-            ctx.fillRect(b.x, Math.max(0, b.y - 30), w, 30)
+            const lx = Math.max(0, Math.min(b.x, ctx.canvas.width - w))
+            ctx.fillRect(lx, Math.max(0, b.y - 30), w, 30)
             ctx.fillStyle = '#fff'
-            ctx.fillText(label, b.x + 6, Math.max(22, b.y - 8))
+            ctx.fillText(label, lx + 6, Math.max(22, b.y - 8))
           }
         }
         if (seen !== focusRef.current) {

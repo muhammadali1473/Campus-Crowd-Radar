@@ -407,9 +407,10 @@ export default function AutoKiosk({ defaultBlink = true }: { defaultBlink?: bool
               ctx.strokeRect(b.x, b.y, b.width, b.height)
               const w = ctx.measureText(label).width + 12
               ctx.fillStyle = color
-              ctx.fillRect(b.x, Math.max(0, b.y - 30), w, 30)
+              const lx = Math.max(0, Math.min(b.x, ctx.canvas.width - w))
+              ctx.fillRect(lx, Math.max(0, b.y - 30), w, 30)
               ctx.fillStyle = '#fff'
-              ctx.fillText(label, b.x + 6, Math.max(22, b.y - 8))
+              ctx.fillText(label, lx + 6, Math.max(22, b.y - 8))
             }
           }
           if (notInCandidate) {

@@ -49,7 +49,7 @@ export function eyeAspectRatio(eye: Point[]): number {
   return (d(eye[1], eye[5]) + d(eye[2], eye[4])) / (2 * d(eye[0], eye[3]))
 }
 
-type Track = { hits: number; sawOpen: boolean; sawClosed: boolean; blinked: boolean; lastSeen: number }
+type Track = { hits: number; sawOpen: boolean; sawClosed: boolean; blinked: boolean; lastSeen: number; open: number }
 
 // Accepts a student after FRAMES_NEEDED matching frames and (optionally) one blink, which a held-up photo cannot do.
 export class Verifier {
@@ -66,13 +66,17 @@ export class Verifier {
   // returns { ok, blinked, hits } for this student after seeing one more frame
   update(id: string, ear: number, now: number) {
     for (const [k, t] of this.tracks) if (now - t.lastSeen > 2000) this.tracks.delete(k)
-    const t = this.tracks.get(id) ?? { hits: 0, sawOpen: false, sawClosed: false, blinked: false, lastSeen: now }
+    const t = this.tracks.get(id) ?? { hits: 0, sawOpen: false, sawClosed: false, blinked: false, lastSeen: now, open: ear }
     t.hits++
     t.lastSeen = now
-    if (ear > EAR_OPEN) {
+    // a blink is a drop from this person's own open-eye level (people's eyes differ), so no fixed number is needed
+    t.open = Math.max(ear, t.open * 0.99)
+    const closedBelow = Math.min(EAR_CLOSED, t.open * 0.78)
+    const openAbove = Math.min(EAR_OPEN, t.open * 0.9)
+    if (t.open >= 0.16 && ear > openAbove) {
       if (t.sawClosed && t.sawOpen) t.blinked = true
       t.sawOpen = true
-    } else if (ear < EAR_CLOSED && t.sawOpen) t.sawClosed = true
+    } else if (ear < closedBelow && t.sawOpen) t.sawClosed = true
     this.tracks.set(id, t)
     return { ok: t.hits >= FRAMES_NEEDED && (!this.requireBlink || t.blinked), blinked: t.blinked, hits: t.hits }
   }
