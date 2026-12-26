@@ -50,7 +50,7 @@ create table if not exists public.app_settings (
   updated_at timestamptz not null default now()
 );
 insert into public.app_settings(key, value) values
-  ('late_after_minutes', '15'::jsonb), ('pass_mark', '75'::jsonb), ('require_blink', 'true'::jsonb)
+  ('late_after_minutes', '15'::jsonb), ('pass_mark', '75'::jsonb), ('require_blink', 'false'::jsonb)
 on conflict (key) do nothing;
 alter table public.app_settings enable row level security;
 drop policy if exists "settings read" on public.app_settings;

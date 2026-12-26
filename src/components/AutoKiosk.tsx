@@ -31,7 +31,7 @@ export default function AutoKiosk({ defaultBlink = true }: { defaultBlink?: bool
   const wake = useRef<{ release: () => Promise<void> } | null>(null)
   const running = useRef(false)
   const wanted = useRef(false)
-  const verifier = useRef(new Verifier(true))
+  const verifier = useRef(new Verifier(defaultBlink))
   const gallery = useRef<GalleryEntry[]>([])
   const cooldown = useRef(new Map<string, number>())
   const unknownSince = useRef<number | null>(null)

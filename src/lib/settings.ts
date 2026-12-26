@@ -2,7 +2,7 @@ import { cache } from 'react'
 import { createClient } from '@/lib/supabase/server'
 
 export type Settings = { lateMinutes: number; passMark: number; requireBlink: boolean }
-export const DEFAULT_SETTINGS: Settings = { lateMinutes: 15, passMark: 75, requireBlink: true }
+export const DEFAULT_SETTINGS: Settings = { lateMinutes: 15, passMark: 75, requireBlink: false }
 
 // Department settings, falling back to the defaults if a row is missing or out of range.
 export const getSettings = cache(async (): Promise<Settings> => {
@@ -16,7 +16,7 @@ export const getSettings = cache(async (): Promise<Settings> => {
   return {
     lateMinutes: num('late_after_minutes', DEFAULT_SETTINGS.lateMinutes, 1, 120),
     passMark: num('pass_mark', DEFAULT_SETTINGS.passMark, 1, 100),
-    requireBlink: m.get('require_blink') === false ? false : true,
+    requireBlink: m.get('require_blink') === true,
   }
 })
 

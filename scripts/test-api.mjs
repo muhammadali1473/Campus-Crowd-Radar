@@ -118,7 +118,7 @@ try {
   assert.ifError(admErr)
   const adminCookie = (() => { const v = 'base64-' + Buffer.from(JSON.stringify(adm.session)).toString('base64url'); const parts = v.match(/.{1,3180}/g); return parts.length === 1 ? `sb-${ref}-auth-token=${parts[0]}` : parts.map((x, i) => `sb-${ref}-auth-token.${i}=${x}`).join('; ') })()
   const sset = (c, body) => post('/api/settings', c, body)
-  const good = { lateMinutes: 15, passMark: 75, requireBlink: true }
+  const good = { lateMinutes: 15, passMark: 75, requireBlink: false }
   assert.equal((await sset(null, good)).status, 403); ok('anonymous cannot change settings')
   assert.equal((await sset(student, good)).status, 403); ok('a student cannot change settings')
   assert.equal((await sset(teacher, good)).status, 403); ok('a teacher cannot change settings (administrators only)')
