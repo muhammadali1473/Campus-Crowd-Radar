@@ -32,7 +32,7 @@ const teacher = await cookieFor('teacher@attendance.demo')
 const student = await cookieFor('student03@attendance.demo')
 const rnd = (seed) => { let s = seed; return () => (s = (s * 16807) % 2147483647) / 2147483647 }
 const faceVec = (seed) => { const r = rnd(seed); return Array.from({ length: 128 }, () => r() - 0.5) }
-const mine = [faceVec(101), faceVec(101), faceVec(101)]
+const mine = [faceVec(101), faceVec(101), faceVec(101), faceVec(101), faceVec(101)]
 let createdUser, walkIn
 
 try {
@@ -45,7 +45,7 @@ try {
   const reg = await post('/api/faces/register', teacher, { studentId: s1, descriptors: mine, consent: true })
   assert.equal(reg.status, 200, JSON.stringify(reg.body)); ok('teacher registers a student at the camera')
   const saved = await db.query('select jsonb_array_length(descriptors) as n from public.face_templates where student_id = $1', [s1])
-  assert.equal(saved.rows[0].n, 3); ok('three face templates saved')
+  assert.equal(saved.rows[0].n, 5); ok('five face templates saved (one per angle)')
   const dup = await post('/api/faces/register', teacher, { studentId: s2, descriptors: mine, consent: true })
   assert.equal(dup.status, 409); ok(`the same face cannot be registered to a second student (${dup.body.error})`)
   assert.equal((await post('/api/faces/register', teacher, { studentId: s1, descriptors: mine, consent: true })).status, 200); ok('re-registering the same student works')
